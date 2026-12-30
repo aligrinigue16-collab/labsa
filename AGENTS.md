@@ -1,0 +1,2 @@
+# LEBSA only
+Keep the tracked dist/ V3 snapshot intact. Work on development/v4. Never touch SocialAI, spend credits, provision paid resources or deploy without approval. Use English code, mobile-first layouts, French/Arabic/English and RTL. Do not trust client prices, roles, artwork paths or transitions. Keep secrets out of Vite and Git. Run npm run build and npm test after each increment; record results and gaps in docs/PROGRESS.md.
