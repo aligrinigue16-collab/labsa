@@ -1,0 +1,21 @@
+.panel .ai-entry{width:100%;height:52px;margin:10px 0 0;padding:6px 12px;background:#191919;border-radius:9px;color:white;display:flex;align-items:center;justify-content:space-between;font-weight:bold;font-size:16px}
+.ai-entry:hover{background:#303030}.ai-entry span{display:flex;gap:9px;align-items:center}.ai-entry svg{color:#ff7957}.ai-entry .minis{gap:5px}.minis img{width:32px;height:32px;object-fit:contain}
+.art-modal{width:856px;padding:26px}.art-modal [hidden]{display:none}.art-layout{display:grid;grid-template-columns:1fr 1.12fr;gap:28px}.art-layout section{min-width:0}.art-modal .dialog-head{margin-bottom:18px}.art-modal .dialog-head h2:before{content:'';display:inline-block;background:url(mark.svg) center/contain no-repeat;width:23px;height:23px;margin-right:9px;vertical-align:baseline}
+.art-stage{background-color:#f8f8f8;background-image:repeating-conic-gradient(#ebebeb 0% 25%,transparent 0% 50%);background-size:20px 20px;position:relative;width:100%;aspect-ratio:1;border-radius:12px;display:grid;place-items:center}
+#artPreview{width:86%;height:86%;position:absolute;object-fit:contain}#artDownload{position:absolute;right:10px;top:10px;box-shadow:0 1px 6px #0001;background:white}.art-output .line{margin:13px 0;gap:6px;font-size:14px;flex-wrap:wrap}
+#useIdea,#disconnect{font-size:14px;text-decoration:underline;text-underline-offset:3px}#disconnect{margin-bottom:13px}
+#cutLabel:not([hidden]){font-size:14px;display:block;margin-bottom:12px}#cut{accent-color:var(--red)}
+.art-modal textarea{display:block;width:100%;margin:8px 0 15px;border:1px solid #c9c9c9;border-radius:9px;resize:vertical;min-height:90px;font:inherit;line-height:1.4;padding:12px;color:var(--ink)}.art-modal textarea:focus{outline:2px solid #e7441c;outline-offset:2px}.art-modal label[for]{font-weight:bold}
+.looks{display:flex;gap:6px;margin:8px 0 16px;flex-wrap:wrap}.looks button{padding:8px 12px;border:1px solid #ddd;border-radius:20px;font-size:14px;font-weight:bold;flex:1}
+.looks button[aria-pressed=true]{background:#ffede7;color:#ae2704;border-color:var(--red)}.art-modal button:disabled{opacity:.66;cursor:wait}.art-modal .primary,.art-modal .dark{width:100%;height:46px}.art-modal p{font-size:14px;margin:10px 0 16px}.art-modal #artMsg{color:#a22708;background:#fff2ef;border-radius:8px;padding:10px}.prints{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:9px}.prints button{background:#f3f3f3;border-radius:9px;aspect-ratio:1;padding:6px;border:2px solid transparent;min-width:0}.prints button:hover{background:#eee}.prints button[aria-pressed=true]{border-color:var(--red)}.prints img{width:100%;height:100%;object-fit:contain}#resultsBox{margin-bottom:15px}
+@media(max-width:760px){.art-modal{width:min(97%,480px);max-height:95dvh;padding:18px}.art-layout{grid-template-columns:1fr;gap:16px}.art-stage{height:clamp(144px,24dvh,240px);aspect-ratio:auto}.art-output .line{margin:9px 0}.art-modal .dialog-head{margin-bottom:12px}.art-modal textarea{min-height:72px;height:76px;margin-bottom:12px}.art-modal .primary,.art-modal .dark{height:42px}.looks{margin-bottom:12px}.looks button{padding:7px 8px;font-size:13px}.art-modal p{font-size:13px;margin:8px 0 12px}.art-modal .dialog-head h2{font-size:24px}.art-modal .dialog-head h2:before{width:20px;height:20px}.minis img{width:27px;height:27px}}
+
+.engine-options{padding:0;border:none;min-width:0;margin:0 0 15px}
+.engine-options legend{font-weight:bold;padding:0;margin-bottom:7px}
+.engine-options div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.engine-options label{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;border:1px solid #d6d6d6;font-weight:bold;cursor:pointer;line-height:1.3}
+.engine-options input,#refCheck{margin:0;accent-color:#de3811}
+.engine-options small{display:block;font-size:13px;font-weight:400;color:#595959;margin-top:2px}
+.engine-options label:has(input:checked){border-color:#f4471d;background:#fff5f1}
+#refLabel:not([hidden]){display:flex;align-items:center;gap:8px;font-size:14px;margin:-4px 0 14px;cursor:pointer}
+@media(max-width:760px){.engine-options label{padding:7px;gap:6px;font-size:14px}.engine-options{margin-bottom:10px}.art-stage{height:clamp(120px,19dvh,185px)}}

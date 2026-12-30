@@ -1,0 +1,309 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String            @id @default(uuid())
+  createdAt        DateTime          @default(now())
+  email            String?
+  role             String            @default("customer")
+  profile          Profile?
+  designs          Design[]
+  generatedImages  GeneratedImage[]
+  cart             Cart?
+  orders           Order[]
+  atelierMember    AtelierMember?
+  productionEvents ProductionEvent[]
+  aIUsages         AIUsage[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  name      String
+}
+
+model Role {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  name      String   @unique
+}
+
+model Product {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  name      String
+  price     Int
+  active    Boolean   @default(true)
+  variants  Variant[]
+}
+
+model Variant {
+  id         String      @id @default(uuid())
+  createdAt  DateTime    @default(now())
+  productId  String
+  product    Product     @relation(fields: [productId], references: [id])
+  color      String
+  size       String
+  orderItems OrderItem[]
+
+  @@unique([productId, color, size])
+  @@index([productId])
+}
+
+model Design {
+  id           String        @id @default(uuid())
+  createdAt    DateTime      @default(now())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id])
+  kind         Int
+  shade        Int
+  size         String
+  price        Int
+  designLayers DesignLayer[]
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  printFiles   PrintFile[]
+
+  @@index([userId])
+}
+
+model DesignLayer {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  designId  String
+  design    Design   @relation(fields: [designId], references: [id])
+  side      Int
+  position  Int
+  data      Json
+
+  @@unique([designId, side, position])
+  @@index([designId])
+}
+
+model GeneratedImage {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  path      String
+  model     String
+
+  @@index([userId])
+}
+
+model Cart {
+  id        String     @id @default(uuid())
+  createdAt DateTime   @default(now())
+  userId    String     @unique
+  user      User       @relation(fields: [userId], references: [id])
+  cartItems CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  cartId    String
+  cart      Cart     @relation(fields: [cartId], references: [id])
+  designId  String
+  design    Design   @relation(fields: [designId], references: [id])
+  qty       Int
+
+  @@unique([cartId, designId])
+  @@index([cartId])
+  @@index([designId])
+}
+
+model Order {
+  id               String            @id @default(uuid())
+  createdAt        DateTime          @default(now())
+  userId           String
+  user             User              @relation(fields: [userId], references: [id])
+  key              String
+  requestHash      String
+  address          Json
+  total            Int
+  status           String            @default("PENDING")
+  orderItems       OrderItem[]
+  productionJob    ProductionJob?
+  productionEvents ProductionEvent[]
+  delivery         Delivery?
+
+  @@unique([userId, key])
+  @@index([userId])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id])
+  designId    String?
+  design      Design?  @relation(fields: [designId], references: [id])
+  variantId   String?
+  variant     Variant? @relation(fields: [variantId], references: [id])
+  description String
+  qty         Int
+  price       Int
+
+  @@index([orderId])
+  @@index([designId])
+  @@index([variantId])
+}
+
+model Atelier {
+  id             String          @id @default(uuid())
+  createdAt      DateTime        @default(now())
+  name           String
+  capacity       Int
+  fee            Int
+  atelierMembers AtelierMember[]
+  productionJobs ProductionJob[]
+  inventorys     Inventory[]
+  payouts        Payout[]
+}
+
+model AtelierMember {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  atelierId String
+  atelier   Atelier  @relation(fields: [atelierId], references: [id])
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([atelierId])
+}
+
+model ProductionJob {
+  id            String         @id @default(uuid())
+  createdAt     DateTime       @default(now())
+  atelierId     String
+  atelier       Atelier        @relation(fields: [atelierId], references: [id])
+  orderId       String         @unique
+  order         Order          @relation(fields: [orderId], references: [id])
+  fee           Int
+  deadline      DateTime
+  fabric        String
+  method        String
+  qualityChecks QualityCheck[]
+
+  @@index([atelierId])
+}
+
+model ProductionEvent {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  status    String
+  note      String?
+
+  @@index([orderId])
+  @@index([userId])
+}
+
+model PrintFile {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  designId  String
+  design    Design   @relation(fields: [designId], references: [id])
+  side      Int
+  path      String
+  spec      Json
+
+  @@unique([designId, side])
+  @@index([designId])
+}
+
+model Inventory {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  atelierId String
+  atelier   Atelier  @relation(fields: [atelierId], references: [id])
+  sku       String
+  quantity  Int
+
+  @@unique([atelierId, sku])
+  @@index([atelierId])
+}
+
+model QualityCheck {
+  id        String        @id @default(uuid())
+  createdAt DateTime      @default(now())
+  jobId     String
+  job       ProductionJob @relation(fields: [jobId], references: [id])
+  passed    Boolean
+  note      String
+
+  @@index([jobId])
+}
+
+model Delivery {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id])
+  tracking  String
+}
+
+model Payout {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  atelierId String
+  atelier   Atelier  @relation(fields: [atelierId], references: [id])
+  amount    Int
+
+  @@index([atelierId])
+}
+
+model AIUsage {
+  id           String   @id @default(uuid())
+  createdAt    DateTime @default(now())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  model        String
+  costMillimes Int?
+  state        String
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  message   String
+  seen      Boolean  @default(false)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  target    String
+
+  @@index([userId])
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  key       String   @unique
+  value     Json
+}
