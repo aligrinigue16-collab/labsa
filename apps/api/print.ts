@@ -20,6 +20,21 @@ const fonts = {
   Serif: "bold 120px Georgia,serif",
   Mono: "bold 120px monospace",
 };
+function validateRaster(bytes: Buffer, src: string) {
+  const meta = imageSize(bytes);
+  const mime = meta.type === "jpg" ? "jpeg" : meta.type;
+  if (
+    !mime ||
+    !["png", "jpeg", "webp"].includes(mime) ||
+    (!src.startsWith("img/") && !src.startsWith("data:image/" + mime + ";")) ||
+    !meta.width ||
+    !meta.height ||
+    meta.width > 12000 ||
+    meta.height > 12000 ||
+    meta.width * meta.height > 12000000
+  )
+    throw Error("Invalid raster");
+}
 export async function render(d: Design, side: number) {
   // V3 board calibration: 450 units across = 30 cm. Origin at top left of print area.
   const top = d.kind ? (side ? 358 : 292) : 235,
@@ -37,12 +52,12 @@ export async function render(d: Design, side: number) {
       const bytes = a.src.startsWith("img/")
         ? await readFile("apps/web/public/" + a.src)
         : Buffer.from(a.src.split(",")[1], "base64");
-      const meta = imageSize(bytes);
-      if (
-        !["png", "jpg", "webp"].includes(meta.type ?? "") ||
-        meta.width * meta.height > 12000000
-      )
-        throw Error("Invalid raster");
+      validateRaster(bytes, a.src);
+      if (a.original)
+        validateRaster(
+          Buffer.from(a.original.split(",")[1], "base64"),
+          a.original,
+        );
       img = await loadImage(bytes);
       ratio = img.height / img.width;
     } else {

@@ -17,9 +17,13 @@ application(new PrismaClient(), {
     });
     if (error) throw error;
   },
-  async sign(path) {
+  async remove(paths) {
+    const { error } = await bucket.remove(paths);
+    if (error) throw error;
+  },
+  async sign(path, filename) {
     const { data, error } = await bucket.createSignedUrl(path, 60, {
-      download: true,
+      download: filename,
     });
     if (error) throw error;
     return data.signedUrl;

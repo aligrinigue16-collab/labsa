@@ -143,7 +143,19 @@ export async function browserFlow(
   await customer.evaluate(() => {
     window.puter = {
       auth: { isSignedIn: () => true },
-      ai: { txt2img: async () => ({ src: "img/print0.webp" }) },
+      ai: {
+        txt2img: async (
+          _prompt: string,
+          options: { quality: string; input_image?: string },
+        ) => {
+          if (
+            options.quality === "high" &&
+            !options.input_image?.startsWith("data:image/png;")
+          )
+            throw Error("Missing reference");
+          return { src: "img/print0.webp" };
+        },
+      },
     } as any;
   });
   await action("art");
@@ -153,6 +165,13 @@ export async function browserFlow(
     .locator("#artCaption")
     .filter({ hasText: "Generated" })
     .waitFor();
+  await customer.locator('input[value="sunburst"]').check();
+  await customer.locator("#refCheck").check();
+  await customer.locator("#generate").click();
+  await customer
+    .locator("#artCaption")
+    .filter({ hasText: "Sunburst" })
+    .waitFor();
   await customer.locator("#artPlace").click();
   await customer.locator('a[href="#save"]').click();
   await customer.getByRole("button", { name: "Save online" }).click();
@@ -161,6 +180,10 @@ export async function browserFlow(
   await customer.locator("#tools a").click();
   await customer.getByRole("button", { name: "Add to bag" }).click();
   await action("review");
+  await customer.getByRole("button", { name: "Edit bag" }).click();
+  await action("inc:0");
+  await action("close");
+  await customer.locator(".portal h3").filter({ hasText: "188 TND" }).waitFor();
   await customer.locator("[name=name]").fill("Test Customer");
   await customer.locator("[name=phone]").fill("22123456");
   await customer.locator("[name=region]").selectOption("Tunis");

@@ -16,7 +16,8 @@ import { render } from "./print.ts";
 export interface Services {
   authenticate(token: string): Promise<{ id: string; email?: string } | null>;
   put(path: string, data: Buffer): Promise<void>;
-  sign(path: string): Promise<string>;
+  remove(paths: string[]): Promise<void>;
+  sign(path: string, filename: string): Promise<string>;
 }
 function check(condition: unknown, status = 403): asserts condition {
   if (!condition) throw Object.assign(new Error(), { status });
@@ -81,18 +82,25 @@ export function application(db: PrismaClient, services: Services) {
         d = design.parse(req.body),
         id = randomUUID();
       const prints = [];
+      const uploads: { path: string; png: Buffer }[] = [];
       for (const side of [0, 1])
         if (d.layers[side].length) {
           const { png, spec } = await render(d, side).catch(() => {
             throw Object.assign(Error(), { status: 422 });
           });
           const path = userId + "/" + id + "/" + side + ".png";
-          await services.put(path, png);
+          uploads.push({ path, png });
           prints.push({ side, path, spec });
         }
       const { layers, ...attrs } = d;
-      res.json(
-        await db.design.create({
+      // Render both sides before writing any objects. Roll back our own uploads on failure.
+      const written: string[] = [];
+      try {
+        for (const { path, png } of uploads) {
+          await services.put(path, png);
+          written.push(path);
+        }
+        const saved = await db.design.create({
           data: {
             ...attrs,
             userId,
@@ -106,8 +114,22 @@ export function application(db: PrismaClient, services: Services) {
             printFiles: { create: prints },
           },
           include: { printFiles: files },
-        }),
-      );
+        });
+        res.json(saved);
+      } catch (error) {
+        if (written.length) {
+          // A dropped database connection can leave the commit outcome unknown.
+          // Preserve files when we cannot rule out an existing design.
+          const persisted = await db.design
+            .findUnique({ where: { id }, select: { id: true } })
+            .catch(() => undefined);
+          if (persisted === null)
+            await services
+              .remove(written)
+              .catch(() => console.error("Print cleanup failed", id));
+        }
+        throw error;
+      }
     },
   );
   api.get("/designs/:id", async (req, res) => {
@@ -243,13 +265,17 @@ export function application(db: PrismaClient, services: Services) {
         items: o.orderItems.map((i) => ({
           description: i.description,
           qty: i.qty,
-          files: i.design?.printFiles ?? [],
+          files:
+            staff && ["REJECTED", "CANCELLED"].includes(o.status)
+              ? []
+              : (i.design?.printFiles ?? []),
         })),
       })),
     );
   });
   api.get("/files/:id", async (req, res) => {
     const { role, id, atelierMember: m } = actor(res);
+    if (role === "atelier") check(m);
     const file = await db.printFile.findFirst({
       where: {
         id: req.params.id,
@@ -273,7 +299,12 @@ export function application(db: PrismaClient, services: Services) {
       },
     });
     check(file, 404);
-    res.json({ url: await services.sign(file.path) });
+    res.json({
+      url: await services.sign(
+        file.path,
+        "LEBSA-" + file.id + "-" + (file.side ? "back" : "front") + ".png",
+      ),
+    });
   });
   api.post("/ateliers", async (req, res) => {
     const userId = admin(res);
@@ -379,7 +410,11 @@ export function application(db: PrismaClient, services: Services) {
         await tx.notification.create({
           data: { userId: o.userId, message: id + " " + status },
         });
-        if (o.status === "QUALITY_CONTROL" && o.productionJob)
+        if (
+          o.status === "QUALITY_CONTROL" &&
+          o.productionJob &&
+          ["READY_FOR_PICKUP", "REWORK", "ISSUE"].includes(status)
+        )
           await tx.qualityCheck.create({
             data: {
               jobId: o.productionJob.id,
@@ -435,22 +470,20 @@ export function application(db: PrismaClient, services: Services) {
           ? 409
           : (err.status ?? 500);
     if (code >= 500) console.error(err.name, err.code);
-    res
-      .status(code)
-      .json({
-        error:
-          (
-            {
-              400: "Check input",
-              401: "Sign in",
-              403: "Forbidden",
-              404: "Not found",
-              409: "Conflict or capacity reached",
-              413: "Too large",
-              422: "Invalid artwork",
-            } as Record<number, string>
-          )[code] ?? "Service unavailable",
-      });
+    res.status(code).json({
+      error:
+        (
+          {
+            400: "Check input",
+            401: "Sign in",
+            403: "Forbidden",
+            404: "Not found",
+            409: "Conflict or capacity reached",
+            413: "Too large",
+            422: "Invalid artwork",
+          } as Record<number, string>
+        )[code] ?? "Service unavailable",
+    });
   }) as express.ErrorRequestHandler);
   return app;
 }

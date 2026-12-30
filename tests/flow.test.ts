@@ -85,6 +85,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   const aId = randomUUID(),
     bId = randomUUID();
   const storage = new Map<string, Buffer>();
+  let failBack = false;
   const app = application(db, {
     async authenticate(id) {
       return id === "invalid"
@@ -95,9 +96,15 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
           };
     },
     async put(p, b) {
+      if (failBack && p.endsWith("/1.png"))
+        throw Object.assign(new Error("upload failed"), { status: 409 });
       storage.set(p, b);
     },
-    async sign(p) {
+    async remove(paths) {
+      for (const path of paths) storage.delete(path);
+    },
+    async sign(p, filename) {
+      assert.match(filename, /^LEBSA-[a-f0-9-]+-(front|back)\.png$/);
       assert(storage.has(p));
       return "/test-print/" + p;
     },
@@ -169,6 +176,37 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     { ...d, layers: [[{ ...layer, src: "img/../private.png" }], []] },
     400,
   );
+  await t.test(
+    "failed back upload rolls back only the new front and creates no revision",
+    async () => {
+      const original = [...storage.keys()];
+      failBack = true;
+      try {
+        await call("c", "designs", { ...d, layers }, 409);
+      } finally {
+        failBack = false;
+      }
+      assert.deepEqual([...storage.keys()], original);
+      assert.equal(await db.design.count(), 1);
+      await call(
+        "c",
+        "designs",
+        {
+          ...d,
+          layers: [[{ ...layer, src: "data:image/png;base64,dGVzdA==" }], []],
+        },
+        422,
+      );
+      assert.equal(
+        d.printFiles.find((f: any) => f.side === 0).spec.lowResolution,
+        false,
+      );
+      assert.equal(
+        d.printFiles.find((f: any) => f.side === 1).spec.lowResolution,
+        true,
+      );
+    },
+  );
   const drop = { qty: 1, product: 1, size: "L", price: 1 };
   assert.equal((await call("c", "quote", { items: [drop] })).total, 97);
   const payload = {
@@ -195,6 +233,30 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     409,
   );
   assert.equal((await call("c", "orders")).length, 1);
+  await t.test(
+    "direct table grants still deny untrusted reads and writes with RLS",
+    async () => {
+      const session = pg.getPgClient("postgres", "127.0.0.1");
+      await session.connect();
+      try {
+        await session.query(
+          "CREATE ROLE visitor; GRANT USAGE ON SCHEMA public TO visitor; GRANT SELECT,UPDATE ON ALL TABLES IN SCHEMA public TO visitor; SET ROLE visitor",
+        );
+        for (const table of ["Order", "User", "DesignLayer", "PrintFile"]) {
+          assert.equal(
+            (await session.query('SELECT * FROM "' + table + '"')).rowCount,
+            0,
+          );
+        }
+        assert.equal(
+          (await session.query(`UPDATE "User" SET role='admin'`)).rowCount,
+          0,
+        );
+      } finally {
+        await session.end();
+      }
+    },
+  );
   const path = "orders/" + order.id;
   await call("c", path, { status: "CONFIRMED" }, 403);
   await call("admin", path, { status: "CONFIRMED" });
@@ -230,11 +292,75 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     steps,
   );
   await t.test(
-    "mobile Studio through atelier downloads and localized tracking",
-    async (child) =>
-      browserFlow(child, addr.port, app, storage).catch((e) => {
-        console.error(e);
-        throw e;
-      }),
+    "capacity, rejection, reassignment and cancellation revoke workshop access",
+    async () => {
+      const other = await call("c", "designs", {
+        ...d,
+        layers: [layers[0], []],
+      });
+      const file = "files/" + other.printFiles[0].id;
+      const newOrder = await call("c", "orders", {
+        ...payload,
+        key: randomUUID(),
+        expectedTotal: other.price + 8,
+        items: [{ qty: 1, size: other.size, designId: other.id }],
+      });
+      const route = "orders/" + newOrder.id;
+      const assignment = {
+        status: "ASSIGNED",
+        atelierId,
+        deadline: new Date(Date.now() + 86400000).toISOString(),
+        fabric: "Cotton",
+        method: "DTF",
+      };
+      await call("admin", route, { status: "CONFIRMED" });
+      const active = await call("c", "orders", {
+        ...payload,
+        key: randomUUID(),
+        items: [drop],
+        expectedTotal: 97,
+      });
+      await call("admin", "orders/" + active.id, { status: "CONFIRMED" });
+      await call("admin", "orders/" + active.id, assignment);
+      await call("admin", route, assignment, 409);
+      await call("admin", "orders/" + active.id, { status: "CANCELLED" });
+      await call("admin", route, assignment);
+      await call("a", file);
+      await call("a", route, { status: "REJECTED" });
+      await call("a", file, undefined, 404);
+      assert.deepEqual(
+        (await call("a", "orders")).find((o: any) => o.id === newOrder.id)
+          .items[0].files,
+        [],
+      );
+      await call("admin", route, { status: "CONFIRMED" });
+      const second = (await call("admin", "me")).ateliers.find(
+        (a: any) => a.name === "bb",
+      );
+      await call("admin", route, { ...assignment, atelierId: second.id });
+      await call("a", file, undefined, 404);
+      await call("a", route, { status: "ACCEPTED" }, 403);
+      await call("b", file);
+      await call("admin", route, { status: "CANCELLED" });
+      await call("b", file, undefined, 404);
+      await call("c", file);
+    },
   );
+  await t.test(
+    "mobile Studio through atelier downloads and localized tracking",
+    async (child) => browserFlow(child, addr.port, app, storage),
+  );
+  const usage = await call("admin", "audit");
+  assert(
+    usage.ai.some(
+      (u: any) => u.state === "completed" && u.model === "gpt-image-2.6-flare",
+    ),
+  );
+  assert(
+    usage.ai.some(
+      (u: any) =>
+        u.state === "completed" && u.model === "gpt-image-2.6-sunburst",
+    ),
+  );
+  await call("c", "audit", undefined, 403);
 });

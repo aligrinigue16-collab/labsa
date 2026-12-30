@@ -129,12 +129,12 @@ document.addEventListener('click',e=>{
  if(!selectedSize){$('.details .sizes').classList.add('required');$('.details .sizes button').focus();break}
  add({...items[n],qty,size:selectedSize,key:n+'-'+selectedSize});break;
  case 'bag':bag();break;
- case 'review':modal.close();location.hash='checkout';window.dispatchEvent(new Event('bag-review'));break;
+ case 'review':modal.close();if(route!=='checkout')location.hash='checkout';break;
  case 'inc':case 'dec':
  const delta=a==='inc'?1:-1;
  if(k==='item'){qty=Math.min(50,Math.max(1,qty+delta));$('.details .counter').outerHTML=counter(qty,'item')}
- else{cart[n].qty=Math.min(50,Math.max(1,cart[n].qty+delta));save('cart',cart);header();bag()}break;
- case 'remove':cart.splice(n,1);save('cart',cart);header();bag();break;
+ else{cart[n].qty=Math.min(50,Math.max(1,cart[n].qty+delta));save('cart',cart);header();bag();if(route==='checkout')window.dispatchEvent(new Event('bag-review'))}break;
+ case 'remove':cart.splice(n,1);save('cart',cart);header();bag();if(route==='checkout')window.dispatchEvent(new Event('bag-review'));break;
  default:if(route==='studio')studioAction(a,k)
  }
 });
