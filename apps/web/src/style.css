@@ -1,2 +1,209 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+#tools {
+  background: var(--ink);
+  color: white;
+}
+.tools,
+.history,
+.pair,
+.file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tools {
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.tools a {
+  margin-inline-start: auto;
+}
+.tools select {
+  border: 0;
+  color: white;
+  background: transparent;
+  appearance: auto;
+  padding: 6px 0;
+  font-size: inherit;
+}
+.tools option {
+  color: black;
+}
+.history,
+.pair {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.history {
+  font-size: 14px;
+  font-weight: bold;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.history a,
+.portal .link,
+.file button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: bold;
+}
+.portal {
+  max-width: 900px;
+  margin-block: 32px 80px;
+  overflow-wrap: anywhere;
+}
+.portal h1 {
+  font:
+    700 clamp(40px, 7vw, 78px)/1.1 Display,
+    Arial,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 10px 0 24px;
+}
+.portal h2 {
+  font-size: clamp(25px, 4vw, 36px);
+}
+.portal small,
+.portal p,
+.portal li,
+.file {
+  font-size: 14px;
+  color: #535353;
+}
+.portal fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 18px 0;
+}
+.stack,
+.box,
+.portal form,
+.portal label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.portal label {
+  gap: 6px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.portal input,
+.portal select {
+  border-radius: 8px;
+  border: 1px solid #bbb;
+  padding: 12px;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  background: white;
+  appearance: auto;
+  font-weight: 400;
+}
+.portal .pair select {
+  width: auto;
+  max-width: 100%;
+}
+.portal summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.portal details[open] summary {
+  margin-bottom: 14px;
+}
+.portal .box {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: start;
+}
+.portal form.box {
+  max-width: 500px;
+}
+.portal .box .link {
+  text-align: start;
+}
+.portal .item {
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.portal .file {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.file button {
+  color: var(--ink);
+  min-height: 38px;
+}
+.portal ol {
+  border-inline-start: 2px solid var(--red);
+  padding-inline-start: 24px;
+  list-style: none;
+}
+.portal li {
+  margin-block: 8px;
+}
+.portal .badge {
+  padding: 6px 12px;
+  font-weight: 700;
+  background: #fff0ea;
+  border-radius: 18px;
+  color: #98300d;
+  font-size: 14px;
+}
+.portal [role="alert"],
+.file strong {
+  font-weight: bold;
+  color: #a72806;
+}
+.portal [role="alert"],
+.portal [role="status"] {
+  position: sticky;
+  top: 8px;
+  padding: 12px;
+  background: #fff3ee;
+  border-radius: 8px;
+  z-index: 2;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+[dir="rtl"] .drawer {
+  margin-inline: auto 0;
+}
+[dir="rtl"] .actions {
+  margin-left: 0;
+}
+[dir="rtl"] .portal h1,
+[dir="rtl"] .intro h1 {
+  font-family: Arial, sans-serif;
+  line-height: 1.25;
+}
+@media (max-width: 370px) {
+  .tools {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .portal .box {
+    padding: 12px;
+  }
+  .portal .primary,
+  .portal .outline {
+    padding-inline: 12px;
+  }
+}
+@media (min-width: 700px) {
+  .portal .box {
+    padding: 26px;
+  }
+  .portal {
+    margin-top: 54px;
+  }
+  .tools {
+    font-size: 13px;
+  }
+}

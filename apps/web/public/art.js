@@ -32,6 +32,7 @@ const artwork=(()=>{
  const shown=()=>modal.open&&!!$('#artForm');
  const connected=()=>Boolean(window.puter?.auth?.isSignedIn?.());
  function loadSDK(){
+  if(!window.lebsaAI||!window.signedIn)return;
   if(window.puter?.ai?.txt2img)return Promise.resolve();
   if(loading)return loading;
   failed=false;
@@ -85,7 +86,7 @@ const artwork=(()=>{
  }
  async function result(src,subject,look){
   const c=await raster(src),ctx=c.getContext('2d'),w=c.width,h=c.height;
-  const original=c.toDataURL('image/webp',.95);
+  const original=c.toDataURL('image/png');
   const pixels=ctx.getImageData(0,0,w,h);
   cutout(pixels.data,w,h);
   ctx.putImageData(pixels,0,0);
@@ -94,7 +95,7 @@ const artwork=(()=>{
  }
  function sync(){
   if(!shown())return;
-  const ready=!!window.puter?.ai?.txt2img;
+  const ready=!!window.lebsaAI&&!!window.puter?.ai?.txt2img;
   const go=$('#generate');
   go.disabled=!!busy||(!failed&&!ready);
   go.innerHTML=ico('Sparkles',18)+(busy||(ready?(connected()?(reference?'Refine with Sunburst':'Generate with '+engines[engine].title):'Sign in with Puter'):failed?'Retry connection':'Connecting…'));
@@ -120,7 +121,10 @@ const artwork=(()=>{
   $('#resultsBox').hidden=!recent.length;
   $('#results').innerHTML=thumbs(recent);
   modal.querySelectorAll('[data-print]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.print===current.srcKey));
-  $('#artPlace').textContent='Add to '+(design.side?'back':'front');
+  $('#artLogin').hidden=!window.lebsaAI||window.signedIn;
+  $('#artForm').hidden=!window.lebsaAI||!window.signedIn;
+  $('#useIdea').hidden=!window.lebsaAI||!window.signedIn;
+  $('#artPlace').textContent=tr('Add to '+(design.side?'back':'front'));
  }
  function thumbs(list){
   return list.map((item,i)=>{
@@ -141,7 +145,7 @@ const artwork=(()=>{
   return busy==='Signing in…'?'Sign-in failed. Allow pop-ups and try again.':'Generation failed. Check your connection and Puter usage before retrying.'
  }
  async function generate(e){
-  e.preventDefault();if(busy)return;err='';
+  e.preventDefault();if(busy||!window.lebsaAI)return;err='';
   if(!window.puter?.ai?.txt2img){loadSDK();sync();return}
   const subject=idea.trim(),look=style,key=engine,ref=reference;
   let timer;
@@ -154,7 +158,7 @@ const artwork=(()=>{
    if(!subject){err='Describe your design first.';$('#artPrompt').focus();return}
    busy='Generating…';sync();
    const response=await Promise.race([
-    window.puter.ai.txt2img(...request(subject,look,key,ref)),
+    window.lebsaAI(...request(subject,look,key,ref)),
     new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),180000)})
    ]);
    const generated=await result(response.src,subject,look);
@@ -173,26 +177,26 @@ const artwork=(()=>{
    <section class="art-output">
     <div class="art-stage"><img id="artPreview" alt=""><button type="button" aria-label="Download artwork" class="icon" id="artDownload">${ico('Download',18)}</button></div>
     <div class="line"><b id="artCaption"></b><button id="useIdea">Use prompt</button></div>
-    <label id="cutLabel" hidden><input type="checkbox" id="cut"> Remove white background</label>
+    <label id="cutLabel" hidden><input type="checkbox" id="cut"> ${tr('Remove white background')}</label>
     <button class="dark" id="artPlace"></button>
    </section>
    <section>
-   <form id="artForm">
+   <a id="artLogin" class="outline" href="#account">${tr('Sign in to generate')}</a><form id="artForm">
     <fieldset class="engine-options"><legend>GPT Image 2.6</legend>
      <div><label><input type="radio" name="engine" value="flare"><span>Flare<small>Fast preview</small></span></label>
      <label><input type="radio" name="engine" value="sunburst"><span>Sunburst<small>High detail</small></span></label></div>
     </fieldset>
     <label id="refLabel" hidden><input type="checkbox" id="refCheck"> Refine this Flare image</label>
-    <label for="artPrompt">Describe your design</label>
+    <label for="artPrompt">${tr('Describe your design')}</label>
     <textarea id="artPrompt" dir="auto" rows="3" maxlength="500" placeholder="A falcon over the rooftops of Tunis at sunset…">${esc(idea)}</textarea>
-    <b>Print style</b>
+    <b>${tr('Print style')}</b>
     <div class="looks">${Object.keys(styles).map(s=>`<button data-look="${s}" type="button">${s}</button>`).join('')}</div>
     <button class="primary" type="submit" id="generate"></button>
     <div aria-live="polite"><p id="artMsg" hidden></p><p id="artNote"></p></div>
     <button type="button" id="disconnect" hidden>Disconnect Puter</button>
    </form>
    <div id="resultsBox" hidden><b>Recent in this tab</b><div class="prints" id="results"></div></div>
-   <b>Starter graphics</b><div class="prints">${thumbs(samples)}</div></section>
+   <b>${tr('Starter graphics')}</b><div class="prints">${thumbs(samples)}</div></section>
    </div>`,'art-modal');
   const field=$('#artPrompt');
   modal.querySelectorAll('input[name="engine"]').forEach(radio=>{
@@ -220,7 +224,7 @@ const artwork=(()=>{
   $('#artPlace').onclick=()=>{
    if(stack().length>=10){err='Remove a layer on this side before adding another.';sync();return}
    modal.close();
-   newLayer({src:current.src,label:current.label,scale:37,y:design.kind&&!design.side?431:510});
+   newLayer({src:current.src,original:current.original,label:current.label,scale:37,y:design.kind&&!design.side?431:510});
    $('#mock').scrollIntoView({block:'nearest'})
   };
   loadSDK();sync()

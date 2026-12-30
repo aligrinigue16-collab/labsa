@@ -1,3 +1,8 @@
+import { browserFlow } from "./browser.ts";
+import { rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import Postgres from "embedded-postgres";
@@ -8,27 +13,67 @@ import { application } from "../apps/api/app.ts";
 import { margin, steps } from "../packages/shared/domain.ts";
 import { loadImage, createCanvas } from "@napi-rs/canvas";
 test("COD lifecycle on disposable Postgres with isolated auth and storage doubles", async (t) => {
-  const password = randomUUID(),
-    port = 55436;
+  const probe = createServer();
+  await new Promise<void>((resolve, reject) =>
+    probe.once("error", reject).listen(0, "127.0.0.1", resolve),
+  );
+  const address = probe.address();
+  assert(address && typeof address !== "string");
+  const port = address.port;
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  const password = randomUUID();
+  const databaseDir = ".local/" + randomUUID();
   const pg = new Postgres({
-    databaseDir: ".local/" + randomUUID(),
+    databaseDir,
     port,
     user: "postgres",
     password,
-    persistent: false,
-    onLog: () => {},
+    persistent: true,
+    onLog: (line) => {
+      if (/fatal|error/i.test(String(line))) console.error(line);
+    },
   });
-  await pg.initialise();
-  await pg.start();
+  const control =
+    "node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe";
+  const windows = process.platform === "win32" && existsSync(control);
   const db = new PrismaClient({
     datasourceUrl:
       "postgresql://postgres:" + password + "@127.0.0.1:" + port + "/postgres",
   });
   t.after(async () => {
     await db.$disconnect();
-    await pg.stop();
+    if (windows) {
+      if (existsSync(databaseDir + "/postmaster.pid"))
+        execFileSync(control, ["stop", "-D", databaseDir, "-m", "fast", "-w"], {
+          windowsHide: true,
+        });
+    } else await pg.stop();
+    await rm(databaseDir, {
+      recursive: true,
+      force: true,
+      maxRetries: 8,
+      retryDelay: 200,
+    });
   });
-  const client = pg.getPgClient();
+  await pg.initialise();
+  // Use graceful pg_ctl shutdown on Windows. The embedded default force-kills a process tree.
+  if (windows)
+    execFileSync(
+      control,
+      [
+        "start",
+        "-D",
+        databaseDir,
+        "-o",
+        "-h 127.0.0.1 -p " + port,
+        "-l",
+        databaseDir + "/server.log",
+        "-w",
+      ],
+      { windowsHide: true, stdio: "ignore" },
+    );
+  else await pg.start();
+  const client = pg.getPgClient("postgres", "127.0.0.1");
   await client.connect();
   try {
     await client.query(
@@ -40,7 +85,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   const aId = randomUUID(),
     bId = randomUUID();
   const storage = new Map<string, Buffer>();
-  const server = application(db, {
+  const app = application(db, {
     async authenticate(id) {
       return id === "invalid"
         ? null
@@ -54,9 +99,10 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     },
     async sign(p) {
       assert(storage.has(p));
-      return "signed:" + p;
+      return "/test-print/" + p;
     },
-  }).listen(0, "127.0.0.1");
+  });
+  const server = app.listen(0, "127.0.0.1");
   t.after(() => {
     server.close();
   });
@@ -182,5 +228,13 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   assert.deepEqual(
     (await call("c", "orders"))[0].events.map((e: any) => e.status),
     steps,
+  );
+  await t.test(
+    "mobile Studio through atelier downloads and localized tracking",
+    async (child) =>
+      browserFlow(child, addr.port, app, storage).catch((e) => {
+        console.error(e);
+        throw e;
+      }),
   );
 });

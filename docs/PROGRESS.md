@@ -6,3 +6,11 @@
 Resumed the uncommitted Express, Prisma, shared domain, tests and V3 web copy. Added the Vite entry point and isolated apps/web/build-v4 output. The initial migration enables RLS with no direct client policies, seeds eight products and 48 variants, and records order fingerprints and assignment specifications. The API verifies identities, derives roles, prices and production paths, renders separate PNGs, checks assignment capacity and guards status transitions.
 
 Local checks passed with Node 26.13.1 after Prisma generation. npm run build includes type checking. npm test passed 1/1 using disposable PostgreSQL with auth and storage doubles. Windows sandbox restrictions required running Vite and PostgreSQL outside the sandbox. Root dist unchanged. No hosted services used. Still missing the web account, checkout and production UI, browser checks, and live Supabase configuration.
+
+## 2026-12-31 · Customer to atelier
+
+Added React + TypeScript account, sign-up/sign-in, design saving and reopening, server-quoted COD checkout, order history, admin confirmation and assignment, capacity/fee configuration, atelier downloads, status controls, QC and localized tracking. Kept the V3 UI in the V4 public directory with a small integration bridge and added undo/redo, studio translations, a device cart snapshot and a default-off Puter adapter. See V4_LOCAL.md for credentials and limits.
+
+npm run build passed including TypeScript. Rollup discards two misplaced pure annotations in Zod. npm test passed 2/2 with clean exit after replacing forceful Windows PostgreSQL teardown with pg_ctl. The mobile Chrome test runs a compiled V4 build at 375 × 812, exercises a two-sided hoodie, mocked Puter generation, save/reopen, COD, admin assignment, both PNG downloads and the sheet, atelier acceptance, French and Arabic tracking and RTL storefront widths. API test covers through delivery.
+
+Open work includes live auth, private bucket and cost reconciliation checks, further legacy translations, cross-device carts, original provider file archival, inventory, finance, notifications, advanced admin and atelier pages. No live AI, hosted database changes or deployment.

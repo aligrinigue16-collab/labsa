@@ -13,41 +13,53 @@ function requestImage(src){
  }
  return assets.get(src)
 }
+const past=[],future=[];
+function remember(){
+ past.push(structuredClone(design));if(past.length>30)past.shift();future.length=0
+}
+function restore(from,to){
+ if(!from.length)return;
+ to.push(design);design=from.pop();selected=stack().length-1;updateStudio()
+}
 function openStudio(){
  selected=stack().length-1;
  $('#page').innerHTML=`<div class="wrap studio">
- <div class="line"><h1>Design Studio</h1><div class="row">${btn('export','Download preview',ico('Download',18)+'Download','outline')}${btn('draft','Save draft',ico('Save',18)+'Save draft','dark')}</div></div>
+ <div class="line"><h1>${tr('Design Studio')}</h1><div class="row">${btn('export','Download preview',ico('Download',18)+tr('Download'),'outline')}${btn('draft','Save draft',ico('Save',18)+tr('Save draft'),'dark')}</div></div>
  <div class="workspace">
- <section class="board"><div class="sideSwitch"></div><canvas id="mock" width="1000" height="1000" aria-label="Garment preview. Select a layer and drag to reposition. Use arrow keys to adjust." tabindex="0"></canvas><p class="row">${ico('Move',16)}Drag artwork to position it</p></section>
- <section class="panel"><label>Garment</label><div class="editorTabs"></div>
- <label>Color</label><div class="swatches"></div>
- <label>Artwork</label><button class="ai-entry" data-act="art"><span>${ico("Sparkles",19)} AI artwork</span><span class="minis" aria-hidden="true">${[0,1,2,3].map(i=>'<img src="img/print'+i+'.webp" alt="">').join("")}</span></button><div class="row"><button data-act="text" class="outline">${ico('Type',18)}Add text</button><button data-act="upload" class="outline">${ico('ImagePlus',18)}Upload image</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
- <div id="editor"></div><label>Size</label>${sizeButtons(design.size)}
- <div class="line"><b>Estimated price</b><b class="price"></b></div>
- <button class="primary wide" data-act="custom">${ico('ShoppingBag',18)}Add to bag</button><small>Preview pricing includes both sides. Delivery adds 8 TND per bag.</small></section></div></div>`;
+ <section class="board"><div class="sideSwitch"></div><canvas id="mock" width="1000" height="1000" aria-label="Garment preview. Select a layer and drag to reposition. Use arrow keys to adjust." tabindex="0"></canvas><p class="row">${ico('Move',16)}${tr('Drag artwork to position it')}</p></section>
+ <section class="panel"><div class="history"><button data-act="undo">↶ ${tr('Undo')}</button><button data-act="redo">↷ ${tr('Redo')}</button><a href="#save">${tr('Save online')}</a></div><label>${tr('Garment')}</label><div class="editorTabs"></div>
+ <label>${tr('Color')}</label><div class="swatches"></div>
+ <label>${tr('Artwork')}</label><button class="ai-entry" data-act="art"><span>${ico("Sparkles",19)} ${tr('AI artwork')}</span><span class="minis" aria-hidden="true">${[0,1,2,3].map(i=>'<img src="img/print'+i+'.webp" alt="">').join("")}</span></button><div class="row"><button data-act="text" class="outline">${ico('Type',18)}${tr('Add text')}</button><button data-act="upload" class="outline">${ico('ImagePlus',18)}${tr('Upload image')}</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+ <div id="editor"></div><label>${tr('Size')}</label>${sizeButtons(design.size)}
+ <div class="line"><b>${tr('Estimated price')}</b><b class="price"></b></div>
+ <button class="primary wide" data-act="custom">${ico('ShoppingBag',18)}${tr("Add to bag")}</button><small>${tr('Preview pricing includes both sides. Delivery adds 8 TND per bag.')}</small></section></div></div>`;
  updateStudio();bindCanvas();
  $('#file').onchange=upload;
  document.fonts.ready.then(paint);
  if(location.hash==="#studio/ai")artwork.open();
 }
 function updateStudio(){
- $('.sideSwitch').innerHTML=['Front','Back'].map((t,n)=>`<button data-act="side:${n}" aria-pressed="${design.side===n}">${t}</button>`).join('');
- $('.editorTabs').innerHTML=['Oversized tee','Hoodie'].map((t,n)=>`<button data-act="kind:${n}" aria-pressed="${design.kind===n}">${t}</button>`).join('');
+ $('[data-act="undo"]').disabled=!past.length;$('[data-act="redo"]').disabled=!future.length;
+ $('.sideSwitch').innerHTML=['Front','Back'].map((t,n)=>`<button data-act="side:${n}" aria-pressed="${design.side===n}">${tr(t)}</button>`).join('');
+ $('.editorTabs').innerHTML=['Oversized tee','Hoodie'].map((t,n)=>`<button data-act="kind:${n}" aria-pressed="${design.kind===n}">${tr(t)}</button>`).join('');
  $('.swatches').innerHTML=colors.map((c,n)=>`<button data-act="shade:${n}" class="color ${design.shade===n?'on':''}" aria-label="${fabrics[n]}" style="background:${c}"></button>`).join('')+'<span>'+fabrics[design.shade]+'</span>';
  $('.sizes').outerHTML=sizeButtons(design.size);
  const a=active();
  $('#editor').innerHTML=a?`<div class="editor">
  <div class="line"><select id="layers" aria-label="Choose layer">${stack().map((l,n)=>`<option value="${n}" ${n===selected?'selected':''}>Layer ${n+1} · ${l.src?esc(l.label||'Image'):esc(l.text||'Text')}</option>`).join('')}</select>${btn('delete','Delete layer',ico('Trash2',18))}</div>
  ${a.src?'':`<div class="row"><input type="text" aria-label="Your text" id="words" maxlength="50" value="${esc(a.text)}"><input aria-label="Text color" id="ink" type="color" value="${a.ink}"></div>
- <div class="row"><select aria-label="Typeface" id="face">${['Bold','Condensed','Serif','Mono'].map(f=>`<option ${a.face===f?'selected':''}>${f}</option>`).join('')}</select>${btn('center','Center artwork',ico('MoveHorizontal',18)+'Center','outline')}</div>`}
- <label class="line">Scale<input type="range" min="8" max="42" id="scale" value="${a.scale}"><span id="scaleOut">${a.scale}%</span></label>
- <label class="line">Rotate<input type="range" min="-180" max="180" id="angle" value="${a.angle}"><span id="angleOut">${a.angle}°</span></label>
- </div>`:'<small>Add a text or image layer to the '+(design.side?'back':'front')+'.</small>';
+ <div class="row"><select aria-label="Typeface" id="face">${['Bold','Condensed','Serif','Mono'].map(f=>`<option ${a.face===f?'selected':''}>${f}</option>`).join('')}</select>${btn('center','Center artwork',ico('MoveHorizontal',18)+tr('Center'),'outline')}</div>`}
+ <label class="line">${tr('Scale')}<input type="range" min="8" max="42" id="scale" value="${a.scale}"><span id="scaleOut">${a.scale}%</span></label>
+ <label class="line">${tr('Rotate')}<input type="range" min="-180" max="180" id="angle" value="${a.angle}"><span id="angleOut">${a.angle}°</span></label>
+ </div>`:'<small>'+tr('Add a text or image layer to the '+(design.side?'back':'front')+'.')+'</small>';
  if(a){
  $('#layers').onchange=e=>{selected=+e.target.value;updateStudio()};
  for(const id of ['scale','angle','words','ink','face']){
  const field=$('#'+id);if(!field)continue;
+ let started=false;
+ field.onchange=()=>{started=false};
  field.oninput=()=>{
+ if(!started){remember();started=true;$('[data-act="undo"]').disabled=false;$('[data-act="redo"]').disabled=true}
  if(id==='scale'||id==='angle'){a[id]=+field.value;$('#'+id+'Out').textContent=field.value+(id==='angle'?'°':'%')}
  else if(id==='words'){a.text=field.value;$('#layers').selectedOptions[0].textContent='Layer '+(selected+1)+' · '+field.value}
  else a[id]=field.value;
@@ -124,24 +136,24 @@ function bindCanvas(){
  for(let n=stack().length-1;n>=0;n--){
  const a=stack()[n],{w,h,rad}=frame(el.getContext('2d'),a,design.side),dx=x-a.x,dy=y-a.y;
  if(Math.abs(dx*Math.cos(rad)+dy*Math.sin(rad))<w/2+18&&Math.abs(dy*Math.cos(rad)-dx*Math.sin(rad))<h/2+18){
- selected=n;drag={dx,dy};el.setPointerCapture(e.pointerId);updateStudio();break
+ remember();selected=n;drag={dx,dy};el.setPointerCapture(e.pointerId);updateStudio();break
  }
  }
  };
  el.onpointermove=e=>{if(!drag||!active())return;const [x,y]=pos(e);active().x=x-drag.dx;active().y=y-drag.dy;paint()};
  el.onlostpointercapture=el.onpointerup=el.onpointercancel=()=>drag=null;
- el.onkeydown=e=>{if(!active()||!e.key.startsWith('Arrow'))return;e.preventDefault();active().x+=({ArrowLeft:-6,ArrowRight:6}[e.key]||0);active().y+=({ArrowUp:-6,ArrowDown:6}[e.key]||0);paint()}
+ el.onkeydown=e=>{if(!active()||!e.key.startsWith('Arrow'))return;e.preventDefault();remember();$('[data-act="undo"]').disabled=false;$('[data-act="redo"]').disabled=true;active().x+=({ArrowLeft:-6,ArrowRight:6}[e.key]||0);active().y+=({ArrowUp:-6,ArrowDown:6}[e.key]||0);paint()}
 }
 function newLayer(props){
  if(stack().length>=10){toast('Each side can hold up to 10 layers.');return}
- stack().push({x:500,y:430,angle:0,scale:30,...props});selected=stack().length-1;updateStudio();
+ remember();stack().push({x:500,y:430,angle:0,scale:30,...props});selected=stack().length-1;updateStudio();
  if(!props.src){$('#words').focus();$('#words').select()}
 }
 async function upload(e){
  const f=e.target.files[0];e.target.value='';if(!f)return;
  if(f.size>12*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type))return toast('Choose a PNG, WebP or JPEG under 12 MB.');
  try{
- const image=await createImageBitmap(f),s=Math.min(1,900/Math.max(image.width,image.height)),c=document.createElement('canvas');
+ const image=await createImageBitmap(f),s=Math.min(1,3400/Math.max(image.width,image.height)),c=document.createElement('canvas');
  c.width=Math.max(1,Math.round(image.width*s));c.height=Math.max(1,Math.round(image.height*s));c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close();
  if($('#mock'))newLayer({src:c.toDataURL('image/webp',.9)})
  }catch{toast('Could not read this image. Try a PNG or JPEG.')}
@@ -158,8 +170,25 @@ function preview(exporting){
  }
  return out
 }
+window.storefront={
+ cart:()=>structuredClone(cart),
+ bag,toast,
+ design:()=>structuredClone(design),
+ edit(d){remember();design=d;location.hash='studio'},
+ put(d){add({key:d.id,designId:d.id,name:d.kind?'Hoodie':'T-shirt',price:d.price,size:d.size,color:fabrics[d.shade],pic:'img/blank'+(2*d.kind)+'.webp',qty:1})},
+ sync(key,id){const line=cart.find(i=>i.key===key);if(line){line.designId=id;delete line.snapshot;save('cart',cart)}},
+ clear(lines){
+ for(const line of lines){
+ const i=cart.find(x=>x.key===line.key);if(i)i.qty-=line.qty
+ }
+ cart=cart.filter(i=>i.qty>0);save('cart',cart);header()
+ }
+};
 function studioAction(a,k){
+ if(['size','kind','shade','center','delete'].includes(a))remember();
  switch(a){
+ case 'undo':restore(past,future);return;
+ case 'redo':restore(future,past);return;
  case 'size':design.size=k;break;
  case 'kind':case 'shade':design[a]=+k;break;
  case 'side':design.side=+k;selected=stack().length-1;break;
@@ -172,7 +201,7 @@ function studioAction(a,k){
  case 'export':{const pic=preview(true);if(!pic)return;const link=document.createElement('a');link.download='LEBSA-design.png';link.href=pic.toDataURL();link.click();return}
  case 'custom':{
  const pic=preview(false);if(!pic)return;
- add({key:'custom-'+Date.now(),name:'Custom '+(design.kind?'hoodie':'T-shirt'),price:price(),size:design.size,color:fabrics[design.shade],pic:pic.toDataURL('image/webp',.86),qty:1});return}
+ add({snapshot:structuredClone(design),key:'custom-'+Date.now(),name:'Custom '+(design.kind?'hoodie':'T-shirt'),price:price(),size:design.size,color:fabrics[design.shade],pic:pic.toDataURL('image/webp',.86),qty:1});return}
  default:return
  }
  updateStudio()
