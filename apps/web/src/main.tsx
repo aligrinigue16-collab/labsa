@@ -1,3 +1,4 @@
+import { GraphicJobs } from "./GraphicJobs";
 import { History, Resume, useDraft, MediaLinks } from "./Designs";
 import { Profile, Reset, EmailLinks } from "./Account";
 import { recovering } from "./client";
@@ -416,6 +417,7 @@ function Dashboard({ page }: { page: string }) {
                     </a>
                   </div>
                   <Resume />
+                  {me.generation && <GraphicJobs />}
                   {me.designs.map((d) => (
                     <article key={d.id} className="box">
                       <div className="pair">

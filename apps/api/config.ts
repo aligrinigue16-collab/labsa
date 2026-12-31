@@ -10,6 +10,17 @@ const origin = z.url().refine((v) => {
   );
 });
 const config = z.object({
+  ENABLE_OPENAI: z.enum(["true", "false"]).default("false"),
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_IMAGE_MODEL: z
+    .enum([
+      "gpt-image-2.6-flare",
+      "gpt-image-2.6-sunburst",
+      "gpt-image-2.5-flare",
+      "gpt-image-2.5-sunburst",
+    ])
+    .default("gpt-image-2.6-flare"),
+  AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(100).default(3),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   SUPABASE_URL: origin,
   SUPABASE_SECRET_KEY: z.string().trim().min(1),
@@ -27,5 +38,10 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       "Missing or invalid configuration: " +
         result.error.issues.map((i) => i.path[0]).join(", "),
     );
+  if (
+    result.data.ENABLE_OPENAI === "true" &&
+    !result.data.OPENAI_API_KEY?.trim()
+  )
+    throw Error("Missing OPENAI_API_KEY");
   return result.data;
 }

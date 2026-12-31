@@ -10,7 +10,8 @@ import Postgres from "embedded-postgres";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
-import { application } from "../apps/api/app.ts";
+import { workOnce } from "../apps/api/generation.ts";
+import { application, type Services } from "../apps/api/app.ts";
 import { margin, steps } from "../packages/shared/domain.ts";
 import { loadImage, createCanvas } from "@napi-rs/canvas";
 test("COD lifecycle on disposable Postgres with isolated auth and storage doubles", async (t) => {
@@ -78,7 +79,12 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     bId = randomUUID();
   const storage = new Map<string, Buffer>();
   let failBack = false;
-  const app = application(db, {
+  const services: Services = {
+    async get(p) {
+      const bytes = storage.get(p);
+      assert(bytes);
+      return bytes;
+    },
     async authenticate(id) {
       return id === "invalid"
         ? null
@@ -105,7 +111,8 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       assert(storage.has(p));
       return "/test-print/" + p;
     },
-  });
+  };
+  const app = application(db, services);
   const server = app.listen(0, "127.0.0.1");
   t.after(() => {
     server.close();
@@ -569,6 +576,85 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       assert.equal(existing.orderItems[0].designId, d.id);
       assert.equal(existing.total.toNumber(), 180);
       await call("a", "files/" + d.printFiles[0].id);
+    },
+  );
+  await t.test(
+    "image jobs enforce owner, quota, replay, edits, retry and terminal timeout without network",
+    async () => {
+      const request = { key: randomUUID(), prompt: "Falcon graphic" };
+      await call("c", "generations", request, 503);
+      const png = createCanvas(12, 12).toBuffer("image/png");
+      let calls = 0;
+      services.images = {
+        model: "mock",
+        dailyLimit: 3,
+        async generate({ reference, prompt }) {
+          ++calls;
+          if (calls === 1) throw { status: 429 };
+          if (prompt === "timeout") return new Promise(() => {});
+          if (prompt === "edit") assert.deepEqual(reference, png);
+          return { png, usage: { total: 42 } };
+        },
+      };
+      await call("a", "generations", request, 403);
+      await call(
+        "c",
+        "generations",
+        { ...request, reference: "https://example.org" },
+        400,
+      );
+      const first = await call("c", "generations", request, 202);
+      assert.equal((await call("c", "generations", request)).id, first.id);
+      await call("c", "generations", { ...request, prompt: "changed" }, 409);
+      await Promise.all([workOnce(db, services), workOnce(db, services)]);
+      assert.equal(calls, 1);
+      const where = { id: first.id };
+      assert.equal(
+        (await call("c", "generations/" + first.id)).status,
+        "QUEUED",
+      );
+      await db.aIGeneration.update({
+        where,
+        data: { nextAttempt: new Date(0) },
+      });
+      await workOnce(db, services);
+      const result = await db.aIGeneration.findUniqueOrThrow({ where });
+      assert.deepEqual(result.usage, { total: 42 });
+      assert.equal(result.costMillimes, null);
+      await call("other", "generations/" + first.id + "/image", undefined, 404);
+      const image = await call("c", "generations/" + first.id + "/image");
+      assert.equal(
+        image.src,
+        "data:image/png;base64," + png.toString("base64"),
+      );
+      await call(
+        "other",
+        "generations",
+        { ...request, previous: first.id },
+        404,
+      );
+      await call(
+        "c",
+        "generations",
+        { key: randomUUID(), prompt: "edit", reference: image.src },
+        202,
+      );
+      await workOnce(db, services);
+      await call(
+        "c",
+        "generations",
+        { key: randomUUID(), prompt: "timeout", previous: first.id },
+        202,
+      );
+      await workOnce(db, services, 30);
+      await workOnce(db, services);
+      const history = await call("c", "generations");
+      assert.equal(history[0].errorCode, "TIMEOUT");
+      assert.equal(history[1].status, "COMPLETED");
+      assert.equal(history[1].resultPath, undefined);
+      assert.equal(calls, 4);
+      await call("c", "generations", { ...request, key: randomUUID() }, 429);
+      services.images = undefined;
     },
   );
   const usage = await call("admin", "audit");

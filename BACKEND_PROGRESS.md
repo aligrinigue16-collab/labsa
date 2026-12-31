@@ -17,3 +17,7 @@ Added relational catalogue options, five print areas, design projects, version k
 ## 2026-12-31 · Persistent customization
 
 Added revision-checked cloud autosave, history, duplication, restore and archive with immutable order references. Five independent zones include the wearer's left and right sleeves. Private originals, production PNGs with placements and DPI, and four previews use separate keys. Added localized Studio and account controls, file validation, download checks, openapi.yaml and startup instructions. npm run build and npm test passed 11/11 on disposable PostgreSQL and mobile Chrome. No real storage or manufacturing check. Side diagrams are schematic. A calibrated 360° viewer still needs assets. Next is the opt-in image worker.
+
+## 2026-12-31 · Server image generation
+
+Integrated the official OpenAI SDK behind ENABLE_OPENAI=false. Added private reference edits, transparent PNGs, owner history, regeneration, Studio insertion, provider token counts and a rolling quota. The API process claims jobs atomically and retries only rate-limit rejections. npm run build passed. npm test passed 12/12 with a mock, including concurrent workers, mismatched replays, tenant boundaries and terminal timeout. No credits spent. See docs/V4_LOCAL.md for model selection and operation. Actual model access and TND cost reconciliation remain unverified. Next is configurable pricing.

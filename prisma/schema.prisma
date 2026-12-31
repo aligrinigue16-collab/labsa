@@ -516,6 +516,8 @@ model AIGeneration {
   key           String
   model         String
   prompt        String
+  requestHash   String?
+  usage         Json?
   referencePath String?
   resultPath    String?
   status        String    @default("QUEUED")

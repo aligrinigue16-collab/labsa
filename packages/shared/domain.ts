@@ -7,7 +7,7 @@ export const colors = ["White", "Charcoal", "Forest", "Cobalt", "Sand"];
 export const size = z.enum(["XS", "S", "M", "L", "XL", "XXL"]);
 const binary = z.int().min(0).max(1);
 const point = z.number().min(0).max(1000);
-const raster = z
+export const raster = z
   .string()
   .max(16800064)
   .regex(/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/);

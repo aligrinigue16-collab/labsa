@@ -212,3 +212,41 @@ paths:
       responses:
         "200": { description: Success }
         default: { $ref: "#/components/responses/Error" }
+  /generations:
+    get:
+      summary: Last 50 personal jobs with prompts and status
+      responses:
+        "200": {description: Personal history}
+    post:
+      summary: Request a transparent print or edit with a unique retry key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key,prompt]
+              properties:
+                key: {type: string, format: uuid}
+                prompt: {type: string, minLength: 2, maxLength: 1000}
+                previous: {type: string, format: uuid, description: Owned completed image ID}
+                reference: {type: string, description: PNG or JPEG or WebP data URI}
+              not: {required: [previous,reference]}
+      responses:
+        "202": {description: Queued}
+        "200": {description: Existing job}
+        default: {$ref: "#/components/responses/Error"}
+  /generations/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get:
+      summary: Read an owned job
+      responses:
+        "200": {description: QUEUED or RUNNING or FAILED or COMPLETED}
+  /generations/{id}/image:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get:
+      summary: Retrieve an owned original for use in a design layer
+      responses:
+        "200": {description: PNG data URI in src}
+        "404": {description: Unavailable}

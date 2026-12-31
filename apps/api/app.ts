@@ -1,3 +1,4 @@
+import { generations, type ImageProvider } from "./generation.ts";
 import express from "express";
 import {
   check,
@@ -22,6 +23,8 @@ import {
 } from "../../packages/shared/domain.ts";
 import { files, views, sources, designRoutes, library } from "./designs.ts";
 export interface Services extends AuthService {
+  images?: ImageProvider;
+  get(path: string): Promise<Buffer>;
   put(path: string, data: Buffer, mime?: string): Promise<void>;
   remove(paths: string[]): Promise<void>;
   sign(path: string, filename: string): Promise<string>;
@@ -53,11 +56,13 @@ export function application(
   app.use("/api", api);
   accounts(api, db, services);
   designRoutes(api, db, services);
+  generations(api, db, services);
   api.get("/me", async (req, res) => {
     const { id, role } = actor(res);
     res.json({
       id,
       role,
+      generation: !!services.images && canDesign(role),
       profile: actor(res).profile ? { name: actor(res).profile!.name } : null,
       designs: canDesign(role) ? await library(db, id) : [],
       ateliers: isAdmin(role) ? await db.atelier.findMany() : [],
@@ -411,6 +416,11 @@ export function application(
       logs: await db.auditLog.findMany({
         take: 100,
         orderBy: { createdAt: "desc" },
+      }),
+      generations: await db.aIGeneration.groupBy({
+        by: ["status", "model"],
+        _count: true,
+        _sum: { costMillimes: true },
       }),
       ai: await db.aIUsage.groupBy({
         by: ["state", "model"],

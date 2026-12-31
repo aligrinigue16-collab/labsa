@@ -41,6 +41,7 @@ export type Saved = Omit<Design, "layers"> &
     printFiles: FileInfo[];
   };
 export type Me = {
+  generation: boolean;
   id: string;
   role: "customer" | "admin" | "atelier" | "creator" | "super_admin";
   profile: { name: string } | null;
