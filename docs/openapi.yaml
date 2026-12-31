@@ -328,3 +328,25 @@ paths:
       summary: Request cancellation before atelier acceptance
       responses:
         "200": {description: Request recorded for administrator review}
+  /jobs/earnings:
+    get:
+      summary: Count delivered jobs and sum earned fees for the current workshop
+      responses:
+        "200": {description: Completed count and earned TND}
+  /jobs/{id}/photos:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    post:
+      summary: Attach a QC photo during inspection, rework or issue review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [image], properties: {image: {type: string, description: Private raster data URI}}}
+      responses:
+        "200": {description: Private photo ID}
+  /photos/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get:
+      summary: Short-lived QC download for assigned workshop or admin
+      responses:
+        "200": {description: Signed URL}

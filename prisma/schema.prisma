@@ -216,7 +216,18 @@ model AtelierMember {
   @@index([atelierId])
 }
 
+model QualityPhoto {
+  id        String        @id @default(uuid())
+  path      String        @unique
+  jobId     String
+  job       ProductionJob @relation(fields: [jobId], references: [id])
+  createdAt DateTime      @default(now())
+
+  @@index([jobId])
+}
+
 model ProductionJob {
+  photos        QualityPhoto[]
   id            String         @id @default(uuid())
   createdAt     DateTime       @default(now())
   atelierId     String

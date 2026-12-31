@@ -120,6 +120,7 @@ export function actions(role: string, status: string): string[] {
     return [...(i < 2 || i === 8 ? [steps[i + 1]] : []), "CANCELLED"];
   }
   if (role !== "atelier") return [];
+  if (status === "READY_FOR_PICKUP") return ["SHIPPED"];
   if (status === "ISSUE") return ["REWORK"];
   if (status === "REWORK") return ["QUALITY_CONTROL", "ISSUE"];
   if (i < 2 || i > 7) return [];

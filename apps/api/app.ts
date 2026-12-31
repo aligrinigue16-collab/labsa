@@ -11,6 +11,7 @@ import {
 import { actor, admin, accounts, type AuthService } from "./auth.ts";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { z } from "zod";
+import { workshop, jobStage } from "./workshop.ts";
 import { commerce } from "./commerce.ts";
 import {
   isAdmin,
@@ -84,6 +85,7 @@ export function application(
   accounts(api, db, services);
   designRoutes(api, db, services);
   generations(api, db, services);
+  workshop(api, db, services);
   api.get("/me", async (req, res) => {
     const { id, role } = actor(res);
     res.json({
@@ -111,7 +113,9 @@ export function application(
           : { userId: id },
       orderBy: { createdAt: "desc" },
       include: {
-        productionJob: true,
+        productionJob: {
+          include: { photos: { select: { id: true, createdAt: true } } },
+        },
         productionEvents: { orderBy: { createdAt: "asc" } },
         orderItems: {
           include: {
@@ -145,7 +149,17 @@ export function application(
           deliveryFee: o.deliveryFee,
           address: o.address,
         }),
-        ...((staff || boss) && { job: o.productionJob }),
+        ...((staff || boss) &&
+          o.productionJob && {
+            job: {
+              ...o.productionJob,
+              stage: jobStage(o.status),
+              photos:
+                staff && ["CANCELLED", "REJECTED"].includes(o.status)
+                  ? []
+                  : o.productionJob.photos,
+            },
+          }),
         items: o.orderItems.map((i) => ({
           description: i.description,
           qty: i.qty,
@@ -262,7 +276,10 @@ export function application(
       async (tx) => {
         const o = await tx.order.findUnique({
           where: { id },
-          include: { productionJob: true, orderItems: true },
+          include: {
+            productionJob: true,
+            orderItems: { include: { design: { select: { method: true } } } },
+          },
         });
         check(o, 404);
         check(
@@ -272,6 +289,7 @@ export function application(
               o.productionJob?.atelierId === m.atelierId),
         );
         check(actions(role, o.status).includes(status), 409);
+        if (status === "ISSUE") check(note?.trim(), 400);
         if (status === "CANCELLED")
           await tx.payment.updateMany({
             where: { orderId: id, state: "PENDING" },
@@ -290,6 +308,15 @@ export function application(
               deadline &&
               Date.parse(deadline) > Date.now(),
             400,
+          );
+          const methods = [
+            ...new Set(
+              o.orderItems.flatMap((i) => (i.design ? [i.design.method] : [])),
+            ),
+          ].sort();
+          check(
+            !methods.length || method.toUpperCase() === methods.join("+"),
+            409,
           );
           const a = await tx.atelier.findUnique({ where: { id: atelierId } });
           check(a, 404);

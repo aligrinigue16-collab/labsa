@@ -109,7 +109,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     async sign(p, filename) {
       assert.match(
         filename,
-        /^LEBSA-[a-f0-9-]+-(front|back|left|right|left-sleeve|right-sleeve|neck-label|original)\.(png|jpeg|webp)$/,
+        /^LEBSA-[a-f0-9-]+-(front|back|left|right|left-sleeve|right-sleeve|neck-label|qc|original)\.(png|jpeg|webp)$/,
       );
       assert(storage.has(p));
       return "/test-print/" + p;
@@ -416,12 +416,30 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   }
   await call("b", path, { status: "ACCEPTED" }, 403);
   await call("a", path, { status: "SEWING" }, 409);
-  for (const status of steps.slice(3))
-    await call(
-      ["SHIPPED", "DELIVERED"].includes(status) ? "admin" : "a",
-      path,
-      { status },
-    );
+  await t.test(
+    "assigned QC media, handover, stage aliases and workshop earnings",
+    async () => {
+      const image = createCanvas(20, 20).toDataURL("image/png");
+      const route = "jobs/" + job.job.id + "/photos";
+      await call("a", route, { image }, 404);
+      for (const status of steps.slice(3)) {
+        await call(status === "DELIVERED" ? "admin" : "a", path, { status });
+        if (status === "QUALITY_CONTROL") {
+          await call("b", route, { image }, 404);
+          await call("a", route, { image: "data:image/png;base64,AAAA" }, 422);
+          const photo = await call("a", route, { image });
+          const url = "photos/" + photo.id;
+          await call("a", url);
+          await call("b", url, undefined, 404);
+          await call("c", url, undefined, 403);
+          await call("admin", url);
+        }
+      }
+      assert.equal((await call("a", "orders"))[0].job.stage, "COMPLETED");
+      assert.equal((await call("a", "jobs/earnings")).earned, 50);
+      assert.equal((await call("b", "jobs/earnings")).earned, 0);
+    },
+  );
   assert.deepEqual(
     (await call("c", "orders"))[0].events.map((e: any) => e.status),
     steps,

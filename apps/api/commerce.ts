@@ -23,7 +23,11 @@ const cod: PaymentAdapter = (amount) => ({
   method: "COD",
   state: "PENDING",
 });
-export function commerce(api: express.Router, db: PrismaClient, options:{developmentPricing?:boolean}) {
+export function commerce(
+  api: express.Router,
+  db: PrismaClient,
+  options: { developmentPricing?: boolean },
+) {
   api.get("/cart", async (_req, res) => {
     const cart = await db.cart.findUnique({
       where: { userId: owner(res) },
@@ -97,7 +101,14 @@ export function commerce(api: express.Router, db: PrismaClient, options:{develop
     res.json(result);
   });
   api.post("/quote", async (req, res) =>
-    res.json(await quote(db, owner(res), basket.parse(req.body).items, options.developmentPricing)),
+    res.json(
+      await quote(
+        db,
+        owner(res),
+        basket.parse(req.body).items,
+        options.developmentPricing,
+      ),
+    ),
   );
   api.post("/orders", limit(20), async (req, res) => {
     const userId = owner(res);
@@ -114,7 +125,12 @@ export function commerce(api: express.Router, db: PrismaClient, options:{develop
         check(existing.requestHash === requestHash, 409);
         return existing;
       }
-      const { total, deliveryFee, lines } = await quote(tx, userId, items, options.developmentPricing);
+      const { total, deliveryFee, lines } = await quote(
+        tx,
+        userId,
+        items,
+        options.developmentPricing,
+      );
       check(total.equals(expectedTotal), 409);
       if (cartRevision) {
         const cart = await tx.cart.findUnique({

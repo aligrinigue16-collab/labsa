@@ -66,6 +66,9 @@ export type Order = {
     street: string;
   };
   job?: {
+    id: string;
+    stage: string;
+    photos: { id: string }[];
     atelierId: string;
     fee: number;
     deadline: string;

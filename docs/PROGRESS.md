@@ -60,3 +60,7 @@ Configurable millime rules now price the saved placements, garment weight, metho
 ## 2026-12-31 · Persistent cart and COD
 
 Added owner-scoped revisioned cart replacement and restoration on review, verified anonymous Supabase checkout, Tunisian address and phone checks, payment adapter, transactional cart clearing, per-user retry serialization, tracking and cancellation requests. npm run build passed and npm test passed 14/14 after fixing the pricing gate and default variant selection. Includes concurrent checkout, guest isolation and mobile checkout. Device bag stays local until review. Anonymous sessions require project configuration and are lost at sign-out. No project configuration was changed. Next is atelier QC.
+
+## 2026-12-31 · Atelier jobs
+
+Added private QC uploads, authorized signed downloads, issue notes, canonical stage aliases, assigned workshop handover and delivered fee totals. Assignment checks the print methods on purchased revisions. npm run build and npm test passed 15/15 including isolation across two workshops and the customer, malformed photos, handover and fee totals. Actual manufacturing, delivery carriers, print calibration and payouts remain unverified. Next are creators and campaigns.

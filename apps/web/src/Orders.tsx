@@ -182,6 +182,25 @@ export function Orders({
   const staff = !["customer", "creator"].includes(me.role);
   return (
     <section className="stack">
+      {me.role === "atelier" && (
+        <p>
+          {t(
+            "Earned on delivered orders",
+            "Gains sur les commandes livrées",
+            "أرباح الطلبات المسلّمة",
+          )}{" "}
+          ·{" "}
+          {orders.reduce(
+            (n, o) =>
+              n +
+              (o.status === "DELIVERED"
+                ? Math.round((o.job?.fee ?? 0) * 1000)
+                : 0),
+            0,
+          ) / 1000}{" "}
+          TND
+        </p>
+      )}
       <div className="pair">
         <h2>
           {t("Orders", "Commandes", "الطلبات")} · {orders.length}
@@ -291,6 +310,52 @@ export function Orders({
                       </>
                     )}
                   </p>
+                  {job.photos.map((p, i) => (
+                    <button
+                      className="link"
+                      key={p.id}
+                      onClick={() =>
+                        run(async () => {
+                          const link = document.createElement("a");
+                          link.href = (
+                            await api<{ url: string }>("photos/" + p.id)
+                          ).url;
+                          link.rel = "noreferrer";
+                          link.click();
+                        })
+                      }
+                    >
+                      ↓ QC {i + 1}
+                    </button>
+                  ))}
+                  {me.role === "atelier" &&
+                    ["QUALITY_CONTROL", "ISSUE", "REWORK"].includes(
+                      o.status,
+                    ) && (
+                      <label>
+                        {t("Quality photo", "Photo de contrôle", "صورة الجودة")}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            if (file.size > 12 * 1024 * 1024) {
+                              window.storefront.toast("12 MiB max");
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onload = () =>
+                              run(() =>
+                                api("jobs/" + job.id + "/photos", {
+                                  image: reader.result,
+                                }),
+                              );
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                      </label>
+                    )}
                   {!revoked && (
                     <button className="outline" onClick={() => sheet(o)}>
                       ↓{" "}

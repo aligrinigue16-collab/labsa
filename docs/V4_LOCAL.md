@@ -51,3 +51,7 @@ The loopback seed is the only development fixture for the pricing engine. API pr
 For guest orders, enable [Supabase anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous) in the isolated project with appropriate abuse protection. A guest has a verified anonymous session and loses access on sign-out. Email accounts still require confirmation. Guests cannot use server AI or staff privileges.
 
 Review order resolves device snapshots and saves a server cart. My account can restore it on another device. A different saved bag requires explicit replacement. The retry key, confirmed total and optional cart revision protect checkout. A new order retains its address and immutable design version references. Cancellation requests are reviewed by an administrator.
+
+## Production jobs
+
+GET /api/orders includes the authorized workshop’s job, fee, deadline, stage, item details and photo IDs. For a mixed job use DTF+DTG. Supply a note with ISSUE. Stage names keep the existing tracking timeline. ASSIGNED maps to PENDING, CUTTING and SEWING to IN_PRODUCTION, READY_FOR_PICKUP to READY, SHIPPED to HANDED_TO_DELIVERY and DELIVERED to COMPLETED. The workshop can hand over ready work. The administrator records delivery and COD collection. Earnings are fees on delivered orders, independent of payouts. Up to twelve private photos per job are accepted during quality control, rework and incident investigation.
