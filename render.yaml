@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: lebsa-art
+    runtime: node
+    plan: free
+    buildCommand: node -e "import('./backend/server.ts')"
+    startCommand: node backend/server.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: MAX_AI_ATTEMPTS
+        value: "0"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
