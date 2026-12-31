@@ -1,5 +1,4 @@
 'use strict';
-// Refinement sends the selected AI preview along with the brief. Garment layers remain in this browser.
 const artwork=(()=>{
  const samples=[
   ['Red horizon','A peregrine falcon diving across a red sun','Vintage'],
@@ -13,38 +12,26 @@ const artwork=(()=>{
   Chrome:'Sculptural liquid silver chrome, black shadows, polished Y2K highlights and bold angular contours.',
   Pop:'Bright pop-art illustration, thick dark keylines, vivid spot colors and crisp, playful shapes.'
  };
- const engines={
-  flare:{title:'Flare',model:'gpt-image-2.6-flare',quality:'low'},
-  sunburst:{title:'Sunburst',model:'gpt-image-2.6-sunburst',quality:'high'}
- };
- let engine='flare',reference=null;
- function request(subject,look,key,ref){
-  const {model,quality}=engines[key];
-  const options={model,quality,width:1024,height:1024};
-  let prompt=brief(subject,look);
-  if(key==='sunburst' && ref && !ref.sample && ref.engine==='flare'){
-   options.input_image=ref.original;
-   prompt+='\nRefine the supplied artwork. Preserve the composition, proportions, palette and silhouette. Clean up edges and enhance fine details without redesigning the subject.';
-  }
-  return [prompt,options]
- }
- let current=samples[0],recent=[],idea='',style='Vintage',busy='',err='',loading,failed=false;
+ const api='https://lebsa-art-tn.onrender.com';
+ let current=samples[0],recent=[],idea='',style='Vintage',busy='',err='',config={},token='',account=null;
  const shown=()=>modal.open&&!!$('#artForm');
- const connected=()=>Boolean(window.puter?.auth?.isSignedIn?.());
- function loadSDK(){
-  if(window.puter?.ai?.txt2img)return Promise.resolve();
-  if(loading)return loading;
-  failed=false;
-  loading=new Promise((resolve,reject)=>{
-   const tag=document.createElement('script');
-   const failure=()=>{clearTimeout(timer);tag.remove();reject(new Error('unavailable'))};
-   const timer=setTimeout(failure,20000);
-   tag.src='https://js.puter.com/v2/';tag.async=true;tag.referrerPolicy='origin';
-   tag.onerror=failure;
-   tag.onload=()=>{clearTimeout(timer);window.puter?.ai?.txt2img?resolve():failure()};
-   document.head.append(tag);
-  }).catch(()=>{loading=null;failed=true}).finally(sync);
-  return loading
+ async function request(path,data){
+  const r=await fetch(api+path,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(data?{method:'POST',body:JSON.stringify(data)}:{})});
+  if(!r.ok){
+   if(r.status===401)reset();
+   throw Error((await r.json()).error)
+  }
+  return path.startsWith('/image/')?r.blob():r.json()
+ }
+ function reset(){token='';account=null;recent=[];current=samples[0]}
+ async function load(){
+  try{config=await (await fetch(api+'/config',{signal:AbortSignal.timeout(65000)})).json()}
+  catch{config={enabled:false}}
+  sync()
+ }
+ async function picture(id,subject,look){
+  const url=URL.createObjectURL(await request('/image/'+id));
+  try{return await result(url,subject,look)}finally{URL.revokeObjectURL(url)}
  }
  function brief(subject,look){
   return ['Create a single original square streetwear print graphic.','Subject: '+subject, styles[look],
@@ -94,33 +81,29 @@ const artwork=(()=>{
  }
  function sync(){
   if(!shown())return;
-  const ready=!!window.puter?.ai?.txt2img;
+  const active=config.enabled&&(!account||account.available&&account.credits>0);
   const go=$('#generate');
-  go.disabled=!!busy||(!failed&&!ready);
-  go.innerHTML=ico('Sparkles',18)+(busy||(ready?(connected()?(reference?'Refine with Sunburst':'Generate with '+engines[engine].title):'Sign in with Puter'):failed?'Retry connection':'Connecting…'));
-  $('#artMsg').textContent=err||(failed&&!ready?'Couldn’t load Puter. You can still add starter graphics.':'');
-  $('#artMsg').hidden=!$('#artMsg').textContent;
-  $('#artNote').textContent=busy==='Generating…'?'Keep this tab open. You can close this panel while the image renders.':(reference?'Puter receives the prompt and selected Flare image.':'Puter receives your prompt.')+' '+(engine==='sunburst'?'High quality may use more Puter credits.':'Generation uses your Puter credits.')+' Starters need no account.';
-  for(const radio of modal.querySelectorAll('input[name="engine"]')){
-   radio.checked=radio.value===engine;
-   radio.disabled=!!busy;
-  }
-  $('#refLabel').hidden=engine!=='sunburst'||current.engine!=='flare';
-  $('#refCheck').checked=!!reference;
-  $('#refCheck').disabled=!!busy;
+  go.disabled=!!busy||!active;
+  go.textContent=busy||(active?(token?'Generate · 1 credit':'Sign in to generate'):'AI generation paused');
+  $('#artMsg').textContent=err;
+  $('#artMsg').hidden=!err;
+  $('#artNote').textContent=(account?account.credits+' of 3 credits left. ':'')+(active?'OpenAI receives your prompt. Images are saved privately in your account.':'Choose a starter graphic and change its ink colors for free.');
+  $('#credentials').hidden=!!token||!config.enabled;
+  $('#signup').disabled=!!busy;
+  $('#remix').disabled=!!busy;
   $('#artPrompt').disabled=!!busy;
-  $('#disconnect').hidden=!connected()||!!busy;
+  $('#disconnect').hidden=!token||!!busy;
   modal.querySelectorAll('[data-look]').forEach(b=>{b.disabled=!!busy;b.setAttribute('aria-pressed',b.dataset.look===style)});
   $('#artPreview').src=current.src;
   $('#artPreview').alt=current.idea;
-  $('#artCaption').textContent=current.sample?'Starter · '+current.label:'Generated · '+current.label;
+  $('#artCaption').textContent=current.base?current.label:current.sample?'Starter · '+current.label:current.label;
   $('#cutLabel').hidden=!!current.sample;
   $('#cut').checked=!!current.clear&&current.src===current.clear;
   $('#useIdea').disabled=!!busy;
   $('#resultsBox').hidden=!recent.length;
   $('#results').innerHTML=thumbs(recent);
   modal.querySelectorAll('[data-print]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.print===current.srcKey));
-  $('#artPlace').textContent='Add to '+(design.side?'back':'front');
+  $('#artPlace').textContent='Add to '+zones[design.side].toLowerCase();
  }
  function thumbs(list){
   return list.map((item,i)=>{
@@ -128,45 +111,36 @@ const artwork=(()=>{
    return `<button type="button" data-print="${item.srcKey}" aria-label="Preview ${esc(item.label)} ${i+1}"><img alt="" src="${item.src}"></button>`
   }).join('')
  }
- function problem(e){
-  const s=String([e?.error?.code,e?.error?.message,e?.error,e?.msg,e?.message,e?.code]).toLowerCase();
-  if(/popup_blocked/.test(s))return 'Allow pop-ups for LEBSA, then sign in again.';
-  if(/cancel|closed/.test(s))return 'Sign-in closed. Your prompt is still here.';
-  if(/insufficient|credit|quota|balance|payment/.test(s))return 'Check your remaining Puter credits before generating again.';
-  if(/policy|moderation|safety|prohibited/.test(s))return 'Puter declined this request. Choose a different subject.';
-  if(/model_not_found|unsupported.model|model.unavailable/.test(s))return 'Puter could not serve this model. Try the other model or use a starter.';
-  if(/bad_image|securityerror/.test(s))return 'The image could not be imported. Check your Puter usage before retrying.';
-  if(/unauthorized|authentication|sign.in|token/.test(s))return 'Your Puter session needs attention. Disconnect and sign in again.';
-  if(/timeout/.test(s))return 'The request timed out. Check Puter usage before retrying.';
-  return busy==='Signing in…'?'Sign-in failed. Allow pop-ups and try again.':'Generation failed. Check your connection and Puter usage before retrying.'
- }
  async function generate(e){
   e.preventDefault();if(busy)return;err='';
-  if(!window.puter?.ai?.txt2img){loadSDK();sync();return}
-  const subject=idea.trim(),look=style,key=engine,ref=reference;
-  let timer;
+  const subject=idea.trim(),look=style;
   try{
-   if(!connected()){
-    busy='Signing in…';sync();
-    await window.puter.auth.signIn();
+   if(!token){
+    const signup=e.submitter?.id==='signup';
+    const email=$('#aiEmail').value.trim(),password=$('#aiPassword').value;
+    if(!email||password.length<8)throw Error('login');
+    busy='Connecting…';sync();
+    const response=await fetch(config.base+'/auth/v1/'+(signup?'signup':'token?grant_type=password'),{method:'POST',headers:{apikey:config.pub,'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+    if(!response.ok)throw Error('login');
+    const data=await response.json();
+    if(shown())$('#aiPassword').value='';
+    if(!data.access_token){err='Check your email to confirm your account, then sign in.';return}
+    token=data.access_token;
+    account=await request('/me');
+    recent=await Promise.all(account.images.map(id=>picture(id,'','Saved')));
+    if(recent.length)current=recent[0];
     return
    }
-   if(!subject){err='Describe your design first.';$('#artPrompt').focus();return}
+   if(!subject){err='Describe your design first.';return}
    busy='Generating…';sync();
-   const response=await Promise.race([
-    window.puter.ai.txt2img(...request(subject,look,key,ref)),
-    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),180000)})
-   ]);
-   const generated=await result(response.src,subject,look);
-   generated.engine=key;
-   generated.label=engines[key].title+' · '+look;
-   // Keep the reference alongside its refinement even if it was the oldest thumbnail.
-   recent=[generated,...(ref?[ref,...recent.filter(r=>r!==ref)]:recent)].slice(0,4);
-   current=generated;reference=null;
+   account=await request('/generate',{prompt:brief(subject,look)});
+   current=await picture(account.id,subject,look);
+   recent=[current,...recent].slice(0,3);
    if(shown())$('#artPreview').scrollIntoView({block:'nearest'});
-   else toast('Your print is ready in Design Studio under AI artwork.')
-  }catch(e){err=problem(e)}
-  finally{clearTimeout(timer);busy='';sync()}
+   else toast('Your print is ready in AI artwork.')
+  }catch(e){
+   err=({login:'Check your email and password (8 characters minimum). Confirm your email before signing in.',limit:'No generation credits available.',slow:'Wait 15 seconds between prints.',generation:'Generation failed. Your credit was returned.'})[e.message]||'Could not complete the request. Sign in again to check saved artwork.';
+  }finally{busy='';sync()}
  }
  function open(){
   pop('AI artwork',`<div class="art-layout">
@@ -174,45 +148,56 @@ const artwork=(()=>{
     <div class="art-stage"><img id="artPreview" alt=""><button type="button" aria-label="Download artwork" class="icon" id="artDownload">${ico('Download',18)}</button></div>
     <div class="line"><b id="artCaption"></b><button id="useIdea">Use prompt</button></div>
     <label id="cutLabel" hidden><input type="checkbox" id="cut"> Remove white background</label>
+    <label>Ink palette
+    <select id="ink"><option value="original">Original</option><option value="blue">Medina blue</option><option value="rust">Desert clay</option><option value="black">Charcoal</option></select></label>
+    <button type="button" id="remix">Apply palette · Free</button>
     <button class="dark" id="artPlace"></button>
    </section>
    <section>
    <form id="artForm">
-    <fieldset class="engine-options"><legend>GPT Image 2.6</legend>
-     <div><label><input type="radio" name="engine" value="flare"><span>Flare<small>Fast preview</small></span></label>
-     <label><input type="radio" name="engine" value="sunburst"><span>Sunburst<small>High detail</small></span></label></div>
-    </fieldset>
-    <label id="refLabel" hidden><input type="checkbox" id="refCheck"> Refine this Flare image</label>
+    <div id="credentials" hidden>
+     <label>Email<input id="aiEmail" type="email" autocomplete="email"></label>
+     <label>Password<input id="aiPassword" type="password" autocomplete="current-password"></label>
+     <button type="submit" id="signup">Create free account</button>
+    </div>
     <label for="artPrompt">Describe your design</label>
     <textarea id="artPrompt" dir="auto" rows="3" maxlength="500" placeholder="A falcon over the rooftops of Tunis at sunset…">${esc(idea)}</textarea>
     <b>Print style</b>
     <div class="looks">${Object.keys(styles).map(s=>`<button data-look="${s}" type="button">${s}</button>`).join('')}</div>
     <button class="primary" type="submit" id="generate"></button>
     <div aria-live="polite"><p id="artMsg" hidden></p><p id="artNote"></p></div>
-    <button type="button" id="disconnect" hidden>Disconnect Puter</button>
+    <button type="button" id="disconnect" hidden>Sign out</button>
    </form>
-   <div id="resultsBox" hidden><b>Recent in this tab</b><div class="prints" id="results"></div></div>
+   <div id="resultsBox" hidden><b>My saved prints</b><div class="prints" id="results"></div></div>
    <b>Starter graphics</b><div class="prints">${thumbs(samples)}</div></section>
    </div>`,'art-modal');
   const field=$('#artPrompt');
-  modal.querySelectorAll('input[name="engine"]').forEach(radio=>{
-   radio.onchange=()=>{engine=radio.value;reference=null;err='';sync()}
-  });
-  $('#refCheck').onchange=e=>{
-   reference=e.target.checked&&engine==='sunburst'&&current.engine==='flare'?current:null;
-   if(reference&&!idea.trim()){field.value=idea=reference.idea;style=reference.style}
-   sync()
+  $('#remix').onclick=async()=>{
+   if(busy)return;
+   const base=current.base||current,ink=$('#ink').value;
+   if(ink==='original'){current=base;sync();return}
+   busy='Recoloring…';sync();
+   try{
+    const c=await raster(base.src),ctx=c.getContext('2d'),px=ctx.getImageData(0,0,c.width,c.height),d=px.data;
+    const [a,b]=({blue:[[4,19,58],[108,216,255]],rust:[[63,13,16],[255,177,95]],black:[[9,9,9],[218,219,217]]})[ink];
+    for(let i=0;i<d.length;i+=4){
+     const v=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)/255;
+     for(let k=0;k<3;k++)d[i+k]=v>.8?b[k]+(255-b[k])*(v-.8)*5:a[k]+(b[k]-a[k])*v*1.25
+    }
+    ctx.putImageData(px,0,0);
+    current={...base,base,sample:true,src:c.toDataURL('image/webp',.95),label:base.label+' · '+ink}
+   }catch{err='Could not recolor this image.'}finally{busy='';sync()}
   };
   field.oninput=()=>{idea=field.value};
   $('#artForm').onsubmit=generate;
   $('.art-layout').onclick=e=>{
    const b=e.target.closest('button');if(!b)return;
-   if(b.dataset.print){reference=null;const k=b.dataset.print;current=(k[0]==='s'?samples:recent)[Number(k[1])];sync()}
+   if(b.dataset.print){const k=b.dataset.print;current=(k[0]==='s'?samples:recent)[Number(k[1])];sync()}
    if(b.dataset.look){style=b.dataset.look;sync()}
   };
   $('#useIdea').onclick=()=>{style=current.style;field.value=idea=current.idea;sync();field.focus()};
   $('#cut').onchange=e=>{if(current.sample)return;current.src=e.target.checked?current.clear:current.original;sync()};
-  $('#disconnect').onclick=async()=>{try{await window.puter.auth.signOut();err=''}catch{err='Could not disconnect. Please try again.'}sync()};
+  $('#disconnect').onclick=()=>{if(busy)return;const t=token;reset();err='';sync();fetch(config.base+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:config.pub,Authorization:'Bearer '+t}}).catch(()=>{})};
   $('#artDownload').onclick=async()=>{
    try{const c=await raster(current.src);const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='LEBSA-art.png';a.click()}
    catch{err='Could not download the artwork.';sync()}
@@ -223,7 +208,7 @@ const artwork=(()=>{
    newLayer({src:current.src,label:current.label,scale:37,y:design.kind&&!design.side?431:510});
    $('#mock').scrollIntoView({block:'nearest'})
   };
-  loadSDK();sync()
+  sync();load()
  }
  return {open}
 })();
