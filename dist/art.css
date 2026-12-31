@@ -19,3 +19,7 @@
 .engine-options label:has(input:checked){border-color:#f4471d;background:#fff5f1}
 #refLabel:not([hidden]){display:flex;align-items:center;gap:8px;font-size:14px;margin:-4px 0 14px;cursor:pointer}
 @media(max-width:760px){.engine-options label{padding:7px;gap:6px;font-size:14px}.engine-options{margin-bottom:10px}.art-stage{height:clamp(120px,19dvh,185px)}}
+#credentials[hidden],#disconnect[hidden]{display:none!important}
+#credentials input,#ink{display:block;width:100%;background:white;color:#171717;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:16px;margin:6px 0}
+#remix,#signup{color:#111;border:1px solid #ccc;border-radius:8px;min-height:42px;padding:8px 12px;font-weight:600;margin:6px 0;width:100%}
+#generate:disabled{background:#ededed;color:#565656;cursor:default}
