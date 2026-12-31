@@ -1,5 +1,11 @@
 import express from "express";
-import { rateLimit } from "express-rate-limit";
+import {
+  check,
+  configureHttp,
+  limit,
+  errors,
+  type HttpOptions,
+} from "./http.ts";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { randomUUID, createHash } from "node:crypto";
@@ -19,15 +25,14 @@ export interface Services {
   remove(paths: string[]): Promise<void>;
   sign(path: string, filename: string): Promise<string>;
 }
-function check(condition: unknown, status = 403): asserts condition {
-  if (!condition) throw Object.assign(new Error(), { status });
-}
-export function application(db: PrismaClient, services: Services) {
+export function application(
+  db: PrismaClient,
+  services: Services,
+  options: HttpOptions = {},
+) {
   const app = express(),
     api = express.Router();
-  app.disable("x-powered-by");
-  // Check the migrated database without disclosing records or connection errors.
-  app.get("/healthz", async (_req, res) => {
+  configureHttp(app, options, async (_req, res) => {
     res.set("Cache-Control", "no-store");
     try {
       await db.product.findFirst({ select: { id: true } });
@@ -36,7 +41,7 @@ export function application(db: PrismaClient, services: Services) {
       res.status(503).json({ ready: false });
     }
   });
-  app.use("/api", rateLimit({ limit: 180, windowMs: 60000 }), api);
+  app.use("/api", api);
   api.use(async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
@@ -84,7 +89,7 @@ export function application(db: PrismaClient, services: Services) {
   });
   api.post(
     "/designs",
-    rateLimit({ limit: 12, windowMs: 60000 }),
+    limit(12),
     express.json({ limit: "16mb" }),
     async (req, res) => {
       check(actor(res).role === "customer");
@@ -437,20 +442,16 @@ export function application(db: PrismaClient, services: Services) {
     );
     res.json({ ok: true });
   });
-  api.post(
-    "/usage",
-    rateLimit({ limit: 6, windowMs: 60000 }),
-    async (req, res) => {
-      const model = z.enum(models).parse(req.body.model);
-      res.json(
-        await db.aIUsage.create({
-          data: { userId: actor(res).id, model, state: "requested" },
-        }),
-      );
-    },
-  );
+  api.post("/usage", limit(6), async (req, res) => {
+    const model = z.enum(models).parse(req.body?.model);
+    res.json(
+      await db.aIUsage.create({
+        data: { userId: actor(res).id, model, state: "requested" },
+      }),
+    );
+  });
   api.patch("/usage/:id", async (req, res) => {
-    const state = z.enum(["completed", "failed"]).parse(req.body.state);
+    const state = z.enum(["completed", "failed"]).parse(req.body?.state);
     res.json(
       await db.aIUsage.updateMany({
         where: { id: req.params.id, userId: actor(res).id, state: "requested" },
@@ -472,28 +473,7 @@ export function application(db: PrismaClient, services: Services) {
       }),
     });
   });
-  app.use(((err, req, res, next) => {
-    const code =
-      err instanceof z.ZodError
-        ? 400
-        : ["P2034", "P2025", "P2002"].includes(err.code)
-          ? 409
-          : (err.status ?? 500);
-    if (code >= 500) console.error(err.name, err.code);
-    res.status(code).json({
-      error:
-        (
-          {
-            400: "Check input",
-            401: "Sign in",
-            403: "Forbidden",
-            404: "Not found",
-            409: "Conflict or capacity reached",
-            413: "Too large",
-            422: "Invalid artwork",
-          } as Record<number, string>
-        )[code] ?? "Service unavailable",
-    });
-  }) as express.ErrorRequestHandler);
+  api.use((_req, _res, next) => next({ status: 404 }));
+  app.use(errors);
   return app;
 }

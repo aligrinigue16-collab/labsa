@@ -1,0 +1,87 @@
+openapi: 3.1.0
+info:
+  title: LEBSA API
+  version: 4.0.0
+servers:
+  - url: /api
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Supabase access token
+  parameters:
+    id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Error:
+      description: Invalid input, unauthorized, forbidden, missing, conflict, upload limit, rate limit or service failure.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              requestId: { type: string }
+paths:
+  /health:
+    get:
+      security: []
+      summary: Check access to the migrated catalogue
+      responses:
+        "200": { description: Ready }
+        "503": { description: Database unavailable or unmigrated }
+  /me:
+    get:
+      summary: Get the verified account, current designs and authorized workshop directory
+      responses:
+        "200": { description: Account }
+        default: { $ref: "#/components/responses/Error" }
+  /orders:
+    get:
+      summary: List orders, events and allowed actions scoped to the caller
+      responses:
+        "200": { description: Order history or assigned jobs }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Place a COD order with a unique retry key and server-checked quote
+      responses:
+        "200": { description: Order ID and total }
+        default: { $ref: "#/components/responses/Error" }
+  /quote:
+    post:
+      summary: Resolve owned design revisions and active catalogue variants into a TND quote
+      responses:
+        "200": { description: Item descriptions, quantities, prices and total }
+        default: { $ref: "#/components/responses/Error" }
+  /orders/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      summary: Apply a permitted admin or assigned atelier transition
+      responses:
+        "200": { description: Transition recorded }
+        default: { $ref: "#/components/responses/Error" }
+  /files/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: Issue a short-lived link for a permitted print file
+      responses:
+        "200": { description: Signed download URL }
+        default: { $ref: "#/components/responses/Error" }
+  /ateliers:
+    post:
+      summary: Create a workshop and promote an existing customer by account ID
+      responses:
+        "200": { description: Workshop created }
+        default: { $ref: "#/components/responses/Error" }
+  /audit:
+    get:
+      summary: Return recent audit entries and provider usage for administrators
+      responses:
+        "200": { description: Audit log and usage }
+        default: { $ref: "#/components/responses/Error" }

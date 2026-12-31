@@ -32,3 +32,7 @@ Verified the supplied ChatGPT Sites URL is active at V3 and has no Supabase or R
 The LEBSA Blueprint plan references that configuration commit. The proposed development web service is lebsa-api on the free Frankfurt plan. Render confirmed autoSync=false and no active Blueprint resources. The plan has not been applied. It is not runnable with only the configuration file. No credentials were published. Supabase still needs a separate LEBSA organization visible to the connector, a project, secure server settings, schema and private storage. No paid resources or deploys.
 
 Local npm run build passed with the existing Zod annotation warnings. npm test passed 6/6. The remote diff contains only render.yaml and matches the local file exactly.
+
+## 2026-12-31 · HTTP foundation
+
+Audited the React and canvas frontend and device-only state. Added API health, explicit CORS origins, Helmet, rate limiting, validated configuration, sanitized JSON request logs and centralized API errors. npm run build passed with type checking. npm test passed 8/8 after correcting invalid origin handling. No hosted actions. npm audit flagged four high-severity findings in the Prisma CLI dependency chain. Review the major-version upgrade before production. The local Blueprint includes a new CORS setting and has not been synchronized. Next are auth, schema and versioned designs.
