@@ -8,6 +8,12 @@ datasource db {
 }
 
 model User {
+  addresses        Address[]
+  projects         DesignProject[]
+  draft            DesignDraft?
+  creator          Creator?
+  participations   DropParticipant[]
+  generations      AIGeneration[]
   id               String            @id @default(uuid())
   createdAt        DateTime          @default(now())
   email            String?
@@ -39,49 +45,67 @@ model Role {
 }
 
 model Product {
+  kind      Int       @default(0)
   id        String    @id @default(uuid())
   createdAt DateTime  @default(now())
   name      String
-  price     Int
+  price     Decimal   @db.Decimal(14, 3)
   active    Boolean   @default(true)
   variants  Variant[]
 }
 
 model Variant {
-  id         String      @id @default(uuid())
-  createdAt  DateTime    @default(now())
-  productId  String
-  product    Product     @relation(fields: [productId], references: [id])
-  color      String
-  size       String
-  orderItems OrderItem[]
+  gsm         Int          @default(240)
+  weight      FabricWeight @relation(fields: [gsm], references: [gsm])
+  garmentSize Size         @relation(fields: [size], references: [code])
+  shade       Color        @relation(fields: [color], references: [name])
+  cartItems   CartItem[]
+  id          String       @id @default(uuid())
+  createdAt   DateTime     @default(now())
+  productId   String
+  product     Product      @relation(fields: [productId], references: [id])
+  color       String
+  size        String
+  orderItems  OrderItem[]
 
-  @@unique([productId, color, size])
+  @@unique([productId, color, size, gsm])
   @@index([productId])
 }
 
 model Design {
-  id           String        @id @default(uuid())
-  createdAt    DateTime      @default(now())
+  projectId    String
+  project      DesignProject      @relation(fields: [projectId, userId], references: [id, userId])
+  version      Int                @default(1)
+  gsm          Int                @default(240)
+  weight       FabricWeight       @relation(fields: [gsm], references: [gsm])
+  method       String             @default("DTF")
+  garmentSize  Size               @relation(fields: [size], references: [code])
+  previews     DesignPreview[]
+  collections  CollectionDesign[]
+  id           String             @id @default(uuid())
+  createdAt    DateTime           @default(now())
   userId       String
-  user         User          @relation(fields: [userId], references: [id])
+  user         User               @relation(fields: [userId], references: [id])
   kind         Int
   shade        Int
   size         String
-  price        Int
+  price        Decimal            @db.Decimal(14, 3)
   designLayers DesignLayer[]
   cartItems    CartItem[]
   orderItems   OrderItem[]
   printFiles   PrintFile[]
 
+  @@unique([projectId, version])
   @@index([userId])
 }
 
 model DesignLayer {
-  id        String   @id @default(uuid())
-  createdAt DateTime @default(now())
+  area      PrintArea     @relation(fields: [side], references: [side])
+  asset     ArtworkAsset?
+  id        String        @id @default(uuid())
+  createdAt DateTime      @default(now())
   designId  String
-  design    Design   @relation(fields: [designId], references: [id])
+  design    Design        @relation(fields: [designId], references: [id])
   side      Int
   position  Int
   data      Json
@@ -110,50 +134,57 @@ model Cart {
 }
 
 model CartItem {
+  variantId String?
+  variant   Variant? @relation(fields: [variantId], references: [id])
   id        String   @id @default(uuid())
   createdAt DateTime @default(now())
   cartId    String
   cart      Cart     @relation(fields: [cartId], references: [id])
-  designId  String
-  design    Design   @relation(fields: [designId], references: [id])
+  designId  String?
+  design    Design?  @relation(fields: [designId], references: [id])
   qty       Int
 
+  @@unique([cartId, variantId])
   @@unique([cartId, designId])
+  @@index([variantId])
   @@index([cartId])
   @@index([designId])
 }
 
 model Order {
-  id               String            @id @default(uuid())
-  createdAt        DateTime          @default(now())
-  userId           String
-  user             User              @relation(fields: [userId], references: [id])
-  key              String
-  requestHash      String
-  address          Json
-  total            Int
-  status           String            @default("PENDING")
-  orderItems       OrderItem[]
-  productionJob    ProductionJob?
-  productionEvents ProductionEvent[]
-  delivery         Delivery?
+  payments                Payment[]
+  cancellationRequestedAt DateTime?
+  id                      String            @id @default(uuid())
+  createdAt               DateTime          @default(now())
+  userId                  String
+  user                    User              @relation(fields: [userId], references: [id])
+  key                     String
+  requestHash             String
+  address                 Json
+  total                   Decimal           @db.Decimal(14, 3)
+  status                  String            @default("PENDING")
+  orderItems              OrderItem[]
+  productionJob           ProductionJob?
+  productionEvents        ProductionEvent[]
+  delivery                Delivery?
 
   @@unique([userId, key])
   @@index([userId])
 }
 
 model OrderItem {
-  id          String   @id @default(uuid())
-  createdAt   DateTime @default(now())
+  commission  Commission?
+  id          String      @id @default(uuid())
+  createdAt   DateTime    @default(now())
   orderId     String
-  order       Order    @relation(fields: [orderId], references: [id])
+  order       Order       @relation(fields: [orderId], references: [id])
   designId    String?
-  design      Design?  @relation(fields: [designId], references: [id])
+  design      Design?     @relation(fields: [designId], references: [id])
   variantId   String?
-  variant     Variant? @relation(fields: [variantId], references: [id])
+  variant     Variant?    @relation(fields: [variantId], references: [id])
   description String
   qty         Int
-  price       Int
+  price       Decimal     @db.Decimal(14, 3)
 
   @@index([orderId])
   @@index([designId])
@@ -165,7 +196,7 @@ model Atelier {
   createdAt      DateTime        @default(now())
   name           String
   capacity       Int
-  fee            Int
+  fee            Decimal         @db.Decimal(14, 3)
   atelierMembers AtelierMember[]
   productionJobs ProductionJob[]
   inventorys     Inventory[]
@@ -190,7 +221,7 @@ model ProductionJob {
   atelier       Atelier        @relation(fields: [atelierId], references: [id])
   orderId       String         @unique
   order         Order          @relation(fields: [orderId], references: [id])
-  fee           Int
+  fee           Decimal        @db.Decimal(14, 3)
   deadline      DateTime
   fabric        String
   method        String
@@ -214,10 +245,11 @@ model ProductionEvent {
 }
 
 model PrintFile {
-  id        String   @id @default(uuid())
-  createdAt DateTime @default(now())
+  area      PrintArea @relation(fields: [side], references: [side])
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
   designId  String
-  design    Design   @relation(fields: [designId], references: [id])
+  design    Design    @relation(fields: [designId], references: [id])
   side      Int
   path      String
   spec      Json
@@ -262,7 +294,7 @@ model Payout {
   createdAt DateTime @default(now())
   atelierId String
   atelier   Atelier  @relation(fields: [atelierId], references: [id])
-  amount    Int
+  amount    Decimal  @db.Decimal(14, 3)
 
   @@index([atelierId])
 }
@@ -306,4 +338,196 @@ model Setting {
   createdAt DateTime @default(now())
   key       String   @unique
   value     Json
+}
+
+model Address {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  name      String
+  phone     String
+  region    String
+  city      String
+  street    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Color {
+  name     String    @id
+  variants Variant[]
+}
+
+model Size {
+  code     String    @id
+  variants Variant[]
+  designs  Design[]
+}
+
+model FabricWeight {
+  gsm      Int       @id
+  variants Variant[]
+  designs  Design[]
+}
+
+model PrintArea {
+  side   Int           @id
+  name   String        @unique
+  layers DesignLayer[]
+  files  PrintFile[]
+}
+
+model DesignProject {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  currentVersion Int       @default(1)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+  deletedAt      DateTime?
+  versions       Design[]
+
+  @@unique([id, userId])
+  @@index([userId, deletedAt, updatedAt])
+}
+
+model DesignDraft {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id])
+  data      Json
+  revision  Int      @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+model ArtworkAsset {
+  id        String      @id @default(uuid())
+  layerId   String      @unique
+  layer     DesignLayer @relation(fields: [layerId], references: [id])
+  path      String      @unique
+  mime      String
+  width     Int
+  height    Int
+  createdAt DateTime    @default(now())
+}
+
+model DesignPreview {
+  id       String @id @default(uuid())
+  designId String
+  design   Design @relation(fields: [designId], references: [id])
+  view     String
+  path     String @unique
+
+  @@unique([designId, view])
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  method    String   @default("COD")
+  amount    Decimal  @db.Decimal(14, 3)
+  state     String   @default("PENDING")
+  reference String?  @unique
+  createdAt DateTime @default(now())
+
+  @@index([orderId, state])
+}
+
+model Creator {
+  userId      String       @id
+  user        User         @relation(fields: [userId], references: [id])
+  slug        String       @unique
+  bio         String
+  collections Collection[]
+  commissions Commission[]
+}
+
+model Collection {
+  id          String             @id @default(uuid())
+  creatorId   String
+  creator     Creator            @relation(fields: [creatorId], references: [userId])
+  title       String
+  publishedAt DateTime?
+  designs     CollectionDesign[]
+  drops       GroupDrop[]
+
+  @@index([creatorId, publishedAt])
+}
+
+model CollectionDesign {
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id])
+  designId     String
+  design       Design     @relation(fields: [designId], references: [id])
+
+  @@id([collectionId, designId])
+  @@index([designId])
+}
+
+model GroupDrop {
+  id           String            @id @default(uuid())
+  collectionId String
+  collection   Collection        @relation(fields: [collectionId], references: [id])
+  minQuantity  Int
+  deadline     DateTime
+  status       String            @default("OPEN")
+  participants DropParticipant[]
+
+  @@index([collectionId])
+  @@index([status, deadline])
+}
+
+model DropParticipant {
+  dropId    String
+  drop      GroupDrop @relation(fields: [dropId], references: [id])
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  qty       Int
+  createdAt DateTime  @default(now())
+
+  @@id([dropId, userId])
+  @@index([userId])
+}
+
+model Commission {
+  id        String    @id @default(uuid())
+  creatorId String
+  creator   Creator   @relation(fields: [creatorId], references: [userId])
+  itemId    String    @unique
+  item      OrderItem @relation(fields: [itemId], references: [id])
+  amount    Decimal   @db.Decimal(14, 3)
+  createdAt DateTime  @default(now())
+
+  @@index([creatorId])
+}
+
+model PricingRule {
+  key         String   @id
+  data        Json
+  development Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+}
+
+model AIGeneration {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  key           String
+  model         String
+  prompt        String
+  referencePath String?
+  resultPath    String?
+  status        String    @default("QUEUED")
+  attempts      Int       @default(0)
+  nextAttempt   DateTime  @default(now())
+  claimedAt     DateTime?
+  costMillimes  Int?
+  errorCode     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, key])
+  @@index([status, nextAttempt])
+  @@index([userId, createdAt])
 }

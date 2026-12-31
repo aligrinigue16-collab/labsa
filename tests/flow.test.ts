@@ -1,8 +1,9 @@
+import { seedDevelopment } from "../prisma/seed.ts";
 import { browserFlow } from "./browser.ts";
 import { rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import Postgres from "embedded-postgres";
@@ -114,9 +115,24 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   const client = pg.getPgClient("postgres", "127.0.0.1");
   await client.connect();
   try {
-    await client.query(
-      readFileSync("prisma/migrations/202612300001_v4/migration.sql", "utf8"),
-    );
+    for (const name of readdirSync("prisma/migrations")
+      .filter((n) => /^\d/.test(n))
+      .sort()) {
+      await client.query(
+        readFileSync("prisma/migrations/" + name + "/migration.sql", "utf8"),
+      );
+      if (name === "202612300001_v4") {
+        await client.query(`INSERT INTO "User"(id) VALUES ('upgrade');
+ INSERT INTO "Design"(id,"userId",kind,size,shade,price) VALUES ('old-design','upgrade',1,'L',2,76);`);
+      }
+    }
+    const legacy = await db.design.findUniqueOrThrow({
+      where: { id: "old-design" },
+      include: { project: true },
+    });
+    assert.equal(legacy.project.currentVersion, 1);
+    assert.equal(legacy.gsm, 320);
+    assert.equal(legacy.price.toNumber(), 76);
   } finally {
     await client.end();
   }
@@ -150,6 +166,10 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     );
     return data;
   }
+  await seedDevelopment(db);
+  await seedDevelopment(db);
+  assert.equal(await db.variant.count(), 96);
+  assert.equal(await db.printArea.count(), 5);
   await call("invalid", "me", undefined, 401);
   await call("unverified", "me", undefined, 401);
   await t.test(
@@ -233,7 +253,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
         failBack = false;
       }
       assert.deepEqual([...storage.keys()], original);
-      assert.equal(await db.design.count(), 1);
+      assert.equal(await db.design.count({ where: { userId: "c" } }), 1);
       await call(
         "c",
         "designs",
@@ -269,6 +289,31 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   await call("c", "orders", { ...payload, expectedTotal: 1 }, 409);
   await call("a", "orders", payload, 403);
   await call("c", "orders", { ...payload, items: [{ ...drop, qty: 0 }] }, 400);
+  await t.test(
+    "millime quotes and COD payment snapshots use database prices",
+    async () => {
+      await db.product.update({
+        where: { id: "0" },
+        data: { price: "59.135" },
+      });
+      const items = [{ product: 0, qty: 3, size: "XL", price: 0 }];
+      const quote = await call("other", "quote", { items });
+      assert.equal(quote.total, 185.405);
+      const order = await call("other", "orders", {
+        ...payload,
+        key: randomUUID(),
+        items,
+        expectedTotal: 185.405,
+      });
+      assert.equal(
+        (
+          await db.payment.findFirstOrThrow({ where: { orderId: order.id } })
+        ).amount.toFixed(3),
+        "185.405",
+      );
+      await call("admin", "orders/" + order.id, { status: "CANCELLED" });
+    },
+  );
   const order = await call("c", "orders", payload);
   assert.equal(order.total, 180);
   assert.deepEqual(await call("c", "orders", payload), order);

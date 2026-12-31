@@ -65,6 +65,7 @@ export const basket = z.object({
         .object({
           qty: z.int().min(1).max(50),
           designId: z.uuid().optional(),
+          gsm: z.int().positive().optional(),
           product: z.int().min(0).max(7).optional(),
           size,
         })
@@ -75,7 +76,7 @@ export const basket = z.object({
 });
 export const checkout = basket.extend({
   key: z.uuid(),
-  expectedTotal: z.int().positive(),
+  expectedTotal: z.number().multipleOf(0.001).positive(),
   address: z.object({
     name: z.string().trim().min(2).max(100),
     phone: z.string().regex(/^[2-579]\d{7}$/),
@@ -124,7 +125,8 @@ export function actions(role: string, status: string): string[] {
     ...(i === 2 ? ["REJECTED"] : i === 7 ? ["REWORK", "ISSUE"] : ["ISSUE"]),
   ];
 }
-export const margin = (total: number, fee: number) => total - 8 - fee;
+export const margin = (total: number, fee: number) =>
+  (Math.round(total * 1000) - 8000 - Math.round(fee * 1000)) / 1000;
 export const models = [
   "gpt-image-2.6-flare",
   "gpt-image-2.6-sunburst",

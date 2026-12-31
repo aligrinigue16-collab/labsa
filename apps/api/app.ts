@@ -7,7 +7,7 @@ import {
   type HttpOptions,
 } from "./http.ts";
 import { actor, admin, accounts, type AuthService } from "./auth.ts";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { randomUUID, createHash } from "node:crypto";
 import {
@@ -34,6 +34,14 @@ export function application(
 ) {
   const app = express(),
     api = express.Router();
+  // Keep the existing numeric TND contract while calculating and storing exact decimals.
+  app.set(
+    "json replacer",
+    function (this: Record<string, unknown>, key: string, value: unknown) {
+      const raw = this[key];
+      return Prisma.Decimal.isDecimal(raw) ? raw.toNumber() : value;
+    },
+  );
   configureHttp(app, options, async (_req, res) => {
     res.set("Cache-Control", "no-store");
     try {
@@ -79,7 +87,7 @@ export function application(
       const userId = actor(res).id,
         d = design.parse(req.body),
         id = randomUUID();
-      const prints = [];
+      const prints: Prisma.PrintFileUncheckedCreateWithoutDesignInput[] = [];
       const uploads: { path: string; png: Buffer }[] = [];
       for (const side of [0, 1])
         if (d.layers[side].length) {
@@ -98,20 +106,24 @@ export function application(
           await services.put(path, png);
           written.push(path);
         }
-        const saved = await db.design.create({
-          data: {
-            ...attrs,
-            userId,
-            id,
-            price: price(d),
-            designLayers: {
-              create: layers.flatMap((list, side) =>
-                list.map((data, position) => ({ side, position, data })),
-              ),
+        const saved = await db.$transaction(async (tx) => {
+          const project = await tx.designProject.create({ data: { userId } });
+          return tx.design.create({
+            data: {
+              ...attrs,
+              projectId: project.id,
+              userId,
+              id,
+              price: price(d),
+              designLayers: {
+                create: layers.flatMap((list, side) =>
+                  list.map((data, position) => ({ side, position, data })),
+                ),
+              },
+              printFiles: { create: prints },
             },
-            printFiles: { create: prints },
-          },
-          include: { printFiles: files },
+            include: { printFiles: files },
+          });
         });
         res.json(saved);
       } catch (error) {
@@ -172,7 +184,9 @@ export function application(
             productId: String(i.product),
             size: i.size,
             product: { active: true },
+            gsm: i.gsm,
           },
+          orderBy: { createdAt: "asc" },
           include: { product: true },
         });
         check(v, 404);
@@ -184,7 +198,10 @@ export function application(
         };
       }),
     );
-    const total = 8 + lines.reduce((n, l) => n + l.price * l.qty, 0);
+    const total = lines.reduce(
+      (n, l) => n.add(l.price.mul(l.qty)),
+      new Prisma.Decimal(8),
+    );
     return { total, lines };
   }
   api.post("/quote", async (req, res) => {
@@ -207,7 +224,7 @@ export function application(
       return res.json({ id: existing.id, total: existing.total });
     }
     const { total, lines } = await quote(userId, items);
-    check(total === expectedTotal, 409);
+    check(total.equals(expectedTotal), 409);
     const result = await db.order
       .upsert({
         where,
@@ -218,6 +235,7 @@ export function application(
           address,
           userId,
           total,
+          payments: { create: { amount: total } },
           orderItems: { create: lines },
           productionEvents: { create: { userId, status: "PENDING" } },
         },
@@ -310,7 +328,7 @@ export function application(
       .object({
         name: z.string().trim().min(2).max(80),
         capacity: z.int().positive().max(10000),
-        fee: z.int().positive().max(100000),
+        fee: z.number().multipleOf(0.001).positive().max(100000),
         memberId: z.uuid(),
       })
       .parse(req.body);
@@ -388,7 +406,7 @@ export function application(
             },
           });
           check(count < a.capacity, 409);
-          const fee = a.fee * o.orderItems.reduce((n, i) => n + i.qty, 0);
+          const fee = a.fee.mul(o.orderItems.reduce((n, i) => n + i.qty, 0));
           await tx.productionJob.create({
             data: { atelierId, orderId: id, deadline, fee, fabric, method },
           });

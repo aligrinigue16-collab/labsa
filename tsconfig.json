@@ -11,5 +11,5 @@
     "jsx": "react-jsx",
     "types": ["node", "vite/client"]
   },
-  "include": ["apps", "packages", "tests"]
+  "include": ["apps", "packages", "tests", "prisma/seed.ts"]
 }

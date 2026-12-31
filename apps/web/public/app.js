@@ -11,7 +11,7 @@ const items=[
 const sizes=['XS','S','M','L','XL','XXL'];
 const logo=`<a class="logo" href="#home" aria-label="LEBSA home"><img src="mark.svg" alt=""><b>LEBSA</b></a>`;
 const routes=[['home','Home'],['shop','Shop'],['studio','Design Studio'],['creators','Creators']].map(([id,label])=>[id,tr(label)]);
-const money=n=>Number(n.toFixed(2))+' TND';
+const money=n=>Number(n.toFixed(3))+' TND';
 const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('lebsa.'+key))??def}catch{return def}};
 function save(key,value){try{localStorage.setItem('lebsa.'+key,JSON.stringify(value));return true}catch{toast('Device storage full or unavailable. Changes will last this session.');return false}}
 let route,creator,category='All',order='featured',slide=0,selectedSize='',qty=1,likes=read('likes',[]),cart=read('cart',[]),timer;

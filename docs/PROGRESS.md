@@ -40,3 +40,7 @@ Audited the React and canvas frontend and device-only state. Added API health, e
 ## 2026-12-31 · Accounts and roles
 
 The Supabase adapter now requires verified email identities. Added owner-only display names, recovery and verification requests, a new password screen and server-enforced customer, creator, atelier, admin and super_admin roles. Role strings stay lowercase for compatibility. npm run build passed. npm test passed 9/9 including forged profile fields, unverified identities, restricted creator access, admin permissions and browser recovery and resend requests against doubles. Real email delivery and recovery redirects need an approved development project. Next are schema and design versioning.
+
+## 2026-12-31 · Database and precision
+
+Added relational catalogue options, five print areas, design projects, version keys, assets, previews, drafts, addresses, payments, creator campaigns, commissions, pricing and generation tables. Expanded RLS, foreign keys and checks. TND values now use decimal(14,3), and COD orders write a payment snapshot. The local-only seed script adds example weights and prototype pricing. npm run build passed. npm test passed 10/10, including upgrade of an existing design, repeated development seed, 96 variants and a 185.405 TND order. No live changes. These tables do not imply the associated workflow endpoints exist. Next is the design engine.

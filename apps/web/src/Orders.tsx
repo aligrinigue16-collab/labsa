@@ -149,7 +149,14 @@ export function Ateliers({ me, run }: { me: Me; run: Run }) {
         </label>
         <label>
           {t("Fee per garment", "Tarif par pièce", "أجرة القطعة")} · TND
-          <input required type="number" min="1" max="100000" name="fee" />
+          <input
+            required
+            type="number"
+            min="0.001"
+            step="0.001"
+            max="100000"
+            name="fee"
+          />
         </label>
         <button className="dark">
           {t("Create atelier", "Créer un atelier", "إضافة ورشة")}
