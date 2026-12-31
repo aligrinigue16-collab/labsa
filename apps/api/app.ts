@@ -9,21 +9,20 @@ import {
 import { actor, admin, accounts, type AuthService } from "./auth.ts";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { z } from "zod";
-import { randomUUID, createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import {
   isAdmin,
   canDesign,
   actions,
   colors,
-  price,
-  design,
+  zones,
   basket,
   checkout,
   models,
 } from "../../packages/shared/domain.ts";
-import { render } from "./print.ts";
+import { files, views, sources, designRoutes, library } from "./designs.ts";
 export interface Services extends AuthService {
-  put(path: string, data: Buffer): Promise<void>;
+  put(path: string, data: Buffer, mime?: string): Promise<void>;
   remove(paths: string[]): Promise<void>;
   sign(path: string, filename: string): Promise<string>;
 }
@@ -53,109 +52,15 @@ export function application(
   });
   app.use("/api", api);
   accounts(api, db, services);
-  const files = { select: { id: true, side: true, spec: true } };
+  designRoutes(api, db, services);
   api.get("/me", async (req, res) => {
     const { id, role } = actor(res);
     res.json({
       id,
       role,
       profile: actor(res).profile ? { name: actor(res).profile!.name } : null,
-      designs: canDesign(role)
-        ? await db.design.findMany({
-            where: { userId: id },
-            orderBy: { createdAt: "desc" },
-            select: {
-              id: true,
-              createdAt: true,
-              shade: true,
-              size: true,
-              kind: true,
-              price: true,
-              printFiles: files,
-            },
-          })
-        : [],
+      designs: canDesign(role) ? await library(db, id) : [],
       ateliers: isAdmin(role) ? await db.atelier.findMany() : [],
-    });
-  });
-  api.post(
-    "/designs",
-    limit(12),
-    express.json({ limit: "16mb" }),
-    async (req, res) => {
-      check(canDesign(actor(res).role));
-      const userId = actor(res).id,
-        d = design.parse(req.body),
-        id = randomUUID();
-      const prints: Prisma.PrintFileUncheckedCreateWithoutDesignInput[] = [];
-      const uploads: { path: string; png: Buffer }[] = [];
-      for (const side of [0, 1])
-        if (d.layers[side].length) {
-          const { png, spec } = await render(d, side).catch(() => {
-            throw Object.assign(Error(), { status: 422 });
-          });
-          const path = userId + "/" + id + "/" + side + ".png";
-          uploads.push({ path, png });
-          prints.push({ side, path, spec });
-        }
-      const { layers, ...attrs } = d;
-      // Render both sides before writing any objects. Roll back our own uploads on failure.
-      const written: string[] = [];
-      try {
-        for (const { path, png } of uploads) {
-          await services.put(path, png);
-          written.push(path);
-        }
-        const saved = await db.$transaction(async (tx) => {
-          const project = await tx.designProject.create({ data: { userId } });
-          return tx.design.create({
-            data: {
-              ...attrs,
-              projectId: project.id,
-              userId,
-              id,
-              price: price(d),
-              designLayers: {
-                create: layers.flatMap((list, side) =>
-                  list.map((data, position) => ({ side, position, data })),
-                ),
-              },
-              printFiles: { create: prints },
-            },
-            include: { printFiles: files },
-          });
-        });
-        res.json(saved);
-      } catch (error) {
-        if (written.length) {
-          // A dropped database connection can leave the commit outcome unknown.
-          // Preserve files when we cannot rule out an existing design.
-          const persisted = await db.design
-            .findUnique({ where: { id }, select: { id: true } })
-            .catch(() => undefined);
-          if (persisted === null)
-            await services
-              .remove(written)
-              .catch(() => console.error("Print cleanup failed", id));
-        }
-        throw error;
-      }
-    },
-  );
-  api.get("/designs/:id", async (req, res) => {
-    const d = await db.design.findFirst({
-      where: { id: req.params.id, userId: actor(res).id },
-      include: { designLayers: { orderBy: { position: "asc" } } },
-    });
-    check(d, 404);
-    res.json({
-      kind: d.kind,
-      size: d.size,
-      shade: d.shade,
-      side: d.designLayers.some((l) => l.side === 0) ? 0 : 1,
-      layers: [0, 1].map((s) =>
-        d.designLayers.filter((l) => l.side === s).map((l) => l.data),
-      ),
     });
   });
   api.use(express.json({ limit: "64kb" }));
@@ -164,7 +69,7 @@ export function application(
       items.map(async (i) => {
         if (i.designId) {
           const d = await db.design.findFirst({
-            where: { id: i.designId, userId },
+            where: { id: i.designId, userId, project: { deletedAt: null } },
           });
           check(d, 404);
           check(i.size === d.size, 409);
@@ -173,6 +78,8 @@ export function application(
             description: [
               d.kind ? "Hoodie" : "T-shirt",
               colors[d.shade],
+              d.gsm + " gsm",
+              d.method,
               d.size,
             ].join(" · "),
             price: d.price,
@@ -262,7 +169,19 @@ export function application(
       include: {
         productionJob: true,
         productionEvents: { orderBy: { createdAt: "asc" } },
-        orderItems: { include: { design: { select: { printFiles: files } } } },
+        orderItems: {
+          include: {
+            design: {
+              select: {
+                printFiles: files,
+                previews: views,
+                designLayers: sources,
+                method: true,
+                gsm: true,
+              },
+            },
+          },
+        },
       },
     });
     res.json(
@@ -281,6 +200,16 @@ export function application(
         items: o.orderItems.map((i) => ({
           description: i.description,
           qty: i.qty,
+          designLayers:
+            staff && ["REJECTED", "CANCELLED"].includes(o.status)
+              ? []
+              : (i.design?.designLayers ?? []),
+          previews:
+            staff && ["REJECTED", "CANCELLED"].includes(o.status)
+              ? []
+              : (i.design?.previews ?? []),
+          method: i.design?.method,
+          gsm: i.design?.gsm,
           files:
             staff && ["REJECTED", "CANCELLED"].includes(o.status)
               ? []
@@ -292,33 +221,49 @@ export function application(
   api.get("/files/:id", async (req, res) => {
     const { role, id, atelierMember: m } = actor(res);
     if (role === "atelier") check(m);
-    const file = await db.printFile.findFirst({
-      where: {
-        id: req.params.id,
-        ...(isAdmin(role)
-          ? {}
-          : {
-              design:
-                role === "atelier" && m
-                  ? {
-                      orderItems: {
-                        some: {
-                          order: {
-                            productionJob: { atelierId: m.atelierId },
-                            status: { notIn: ["REJECTED", "CANCELLED"] },
-                          },
-                        },
-                      },
-                    }
-                  : { userId: id },
-            }),
-      },
+    const scope: Prisma.DesignWhereInput = isAdmin(role)
+      ? {}
+      : role === "atelier"
+        ? {
+            orderItems: {
+              some: {
+                order: {
+                  productionJob: { atelierId: m!.atelierId },
+                  status: { notIn: ["REJECTED", "CANCELLED"] },
+                },
+              },
+            },
+          }
+        : { userId: id };
+    const where = { id: req.params.id, design: scope };
+    const file = await db.printFile.findFirst({ where });
+    if (file)
+      return res.json({
+        url: await services.sign(
+          file.path,
+          "LEBSA-" +
+            file.id +
+            "-" +
+            zones[file.side].replaceAll("_", "-") +
+            ".png",
+        ),
+      });
+    const preview = await db.designPreview.findFirst({ where });
+    if (preview)
+      return res.json({
+        url: await services.sign(
+          preview.path,
+          "LEBSA-" + preview.id + "-" + preview.view + ".png",
+        ),
+      });
+    const original = await db.artworkAsset.findFirst({
+      where: { id: req.params.id, layer: { design: scope } },
     });
-    check(file, 404);
+    check(original, 404);
     res.json({
       url: await services.sign(
-        file.path,
-        "LEBSA-" + file.id + "-" + (file.side ? "back" : "front") + ".png",
+        original.path,
+        "LEBSA-" + original.id + "-original." + original.mime.slice(6),
       ),
     });
   });

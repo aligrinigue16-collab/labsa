@@ -98,7 +98,10 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       for (const path of paths) storage.delete(path);
     },
     async sign(p, filename) {
-      assert.match(filename, /^LEBSA-[a-f0-9-]+-(front|back)\.png$/);
+      assert.match(
+        filename,
+        /^LEBSA-[a-f0-9-]+-(front|back|left|right|left-sleeve|right-sleeve|neck-label|original)\.(png|jpeg|webp)$/,
+      );
       assert(storage.has(p));
       return "/test-print/" + p;
     },
@@ -146,11 +149,17 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       assert.deepEqual(await ready.json(), { ready: true });
     },
   );
-  async function call(who: string, path: string, body?: unknown, status = 200) {
+  async function call(
+    who: string,
+    path: string,
+    body?: unknown,
+    status = 200,
+    method = body ? "POST" : "GET",
+  ) {
     const response = await fetch(
       "http://127.0.0.1:" + (addr as { port: number }).port + "/api/" + path,
       {
-        method: body ? "POST" : "GET",
+        method,
         headers: {
           Authorization: "Bearer " + who,
           "Content-Type": "application/json",
@@ -173,7 +182,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   await call("invalid", "me", undefined, 401);
   await call("unverified", "me", undefined, 401);
   await t.test(
-    "profiles are owner-scoped, unknown roles fail closed and creator access is bounded",
+    "profiles are owner-scoped, role writes fail closed and creator access is bounded",
     async () => {
       const url = "http://127.0.0.1:" + addr.port + "/api/me";
       const update = (body: unknown) =>
@@ -225,8 +234,18 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     price: 1,
   });
   assert.equal(d.price, 86);
-  assert.equal(storage.size, 2);
-  for (const png of storage.values()) {
+  assert.equal(storage.size, 7);
+  assert.equal(d.previews.length, 4);
+  assert.equal(d.designLayers.length, 1);
+  for (const [path, png] of storage) {
+    if (path.includes("/views/")) {
+      assert.equal((await loadImage(png)).width, 500);
+      continue;
+    }
+    if (path.includes("/originals/")) {
+      assert.deepEqual(png, readFileSync("apps/web/public/img/print0.webp"));
+      continue;
+    }
     const img = await loadImage(png);
     assert.equal(img.width, 3600);
     const ctx = createCanvas(360, 460).getContext("2d");
@@ -235,11 +254,16 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     assert(ctx.getImageData(0, 0, 360, 460).data.some((x) => x));
   }
   assert.deepEqual((await call("c", "designs/" + d.id)).layers, layers);
-  await call("b", "designs/" + d.id, undefined, 404);
+  await call("b", "designs/" + d.id, undefined, 403);
+  await call("other", "designs/" + d.id, undefined, 404);
   await call(
     "c",
     "designs",
-    { ...d, layers: [[{ ...layer, src: "img/../private.png" }], []] },
+    {
+      ...d,
+      projectId: undefined,
+      layers: [[{ ...layer, src: "img/../private.png" }], []],
+    },
     400,
   );
   await t.test(
@@ -248,7 +272,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       const original = [...storage.keys()];
       failBack = true;
       try {
-        await call("c", "designs", { ...d, layers }, 409);
+        await call("c", "designs", { ...d, projectId: undefined, layers }, 409);
       } finally {
         failBack = false;
       }
@@ -259,6 +283,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
         "designs",
         {
           ...d,
+          projectId: undefined,
           layers: [[{ ...layer, src: "data:image/png;base64,dGVzdA==" }], []],
         },
         422,
@@ -366,7 +391,11 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   assert.equal(job.address, undefined);
   assert.equal(margin(order.total, job.job.fee), 122);
   assert.deepEqual(await call("b", "orders"), []);
-  for (const f of job.items[0].files) {
+  for (const f of [
+    ...job.items[0].files,
+    ...job.items[0].previews,
+    job.items[0].designLayers[0].asset,
+  ]) {
     await call("b", "files/" + f.id, undefined, 404);
     await call("a", "files/" + f.id);
   }
@@ -387,6 +416,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     async () => {
       const other = await call("c", "designs", {
         ...d,
+        projectId: undefined,
         layers: [layers[0], []],
       });
       const file = "files/" + other.printFiles[0].id;
@@ -440,6 +470,106 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   await t.test(
     "mobile Studio through atelier downloads and localized tracking",
     async (child) => browserFlow(child, addr.port, app, storage),
+  );
+  await t.test(
+    "wearer-relative zones, draft conflicts, immutable order history, duplication and restore",
+    async () => {
+      const text = (value: string) => ({
+        ...layer,
+        text: value,
+        ink: "#171717",
+        face: "Bold",
+      });
+      const zones = [[], [], [text("LEFT")], [text("RIGHT")], [text("LABEL")]];
+      const draft = {
+        kind: 1,
+        side: 2,
+        gsm: 400,
+        method: "DTG",
+        size: "M",
+        shade: 3,
+        layers: zones,
+        expectedRevision: 0,
+      };
+      await call(
+        "c",
+        "draft",
+        {
+          ...draft,
+          side: 0,
+          layers: [[{ ...layer, src: "data:image/png;base64,AAAA" }], []],
+        },
+        422,
+        "PUT",
+      );
+      assert.equal((await call("c", "draft", draft, 200, "PUT")).revision, 1);
+      await call("c", "draft", draft, 409, "PUT");
+      assert.deepEqual((await call("c", "draft")).data.layers, zones);
+      assert.equal(await call("other", "draft"), null);
+      await call("c", "designs", { ...draft, gsm: 180 }, 400);
+      const updated = await call("c", "designs", {
+        ...draft,
+        projectId: d.projectId,
+        baseVersion: 1,
+      });
+      assert.equal(updated.version, 2);
+      assert.equal(updated.gsm, 400);
+      assert.deepEqual(
+        updated.printFiles.map((p: any) => p.side).sort(),
+        [2, 3, 4],
+      );
+      assert.deepEqual(
+        (await call("c", "designs/" + updated.id)).layers,
+        zones,
+      );
+      const file = (side: number) =>
+        storage.get("c/" + updated.id + "/" + side + ".png")!;
+      assert(!file(2).equals(file(3)));
+      assert.deepEqual(updated.previews.map((p: any) => p.view).sort(), [
+        "back",
+        "front",
+        "left",
+        "right",
+      ]);
+      assert.equal(
+        await db.designPreview.count({ where: { designId: updated.id } }),
+        4,
+      );
+      await call("other", "files/" + updated.previews[0].id, undefined, 404);
+      await call(
+        "other",
+        "projects/" + d.projectId + "/versions",
+        undefined,
+        404,
+      );
+      await call("other", "projects/" + d.projectId, undefined, 404, "DELETE");
+      await call("c", "designs/" + d.id + "/restore", { baseVersion: 1 }, 409);
+      const restored = await call("c", "designs/" + d.id + "/restore", {
+        baseVersion: 2,
+      });
+      assert.equal(restored.version, 3);
+      assert.deepEqual(
+        (await call("c", "designs/" + restored.id)).layers,
+        layers,
+      );
+      const copy = await call("c", "designs/" + updated.id + "/duplicate", {});
+      assert.notEqual(copy.projectId, d.projectId);
+      assert.equal(copy.version, 1);
+      assert.equal(
+        (await call("c", "projects/" + d.projectId + "/versions")).length,
+        3,
+      );
+      await call("c", "projects/" + d.projectId, undefined, 200, "DELETE");
+      await call("c", "designs/" + d.id, undefined, 404);
+      await call("c", "quote", { items: payload.items }, 404);
+      const existing = await db.order.findUniqueOrThrow({
+        where: { id: order.id },
+        include: { orderItems: true },
+      });
+      assert.equal(existing.orderItems[0].designId, d.id);
+      assert.equal(existing.total.toNumber(), 180);
+      await call("a", "files/" + d.printFiles[0].id);
+    },
   );
   const usage = await call("admin", "audit");
   assert(

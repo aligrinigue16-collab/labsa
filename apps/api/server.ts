@@ -13,9 +13,9 @@ application(
     async authenticate(token) {
       return (await cloud.auth.getUser(token)).data.user;
     },
-    async put(path, bytes) {
+    async put(path, bytes, contentType = "image/png") {
       const { error } = await bucket.upload(path, bytes, {
-        contentType: "image/png",
+        contentType,
       });
       if (error) throw error;
     },

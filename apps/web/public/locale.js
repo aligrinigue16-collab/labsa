@@ -7,6 +7,12 @@ const locale = (() => {
   }
 })();
 const messages = {
+ "Weight":["Grammage","وزن القماش"],"Print method":["Impression","طريقة الطباعة"],
+ "Left sleeve":["Manche G","الكم الأيسر"],"Right sleeve":["Manche D","الكم الأيمن"],"Neck label":["Étiquette","ملصق الرقبة"],
+ "Add text or an image":["Ajoutez du texte ou une image","أضف نصًا أو صورة"],
+ "Inside collar":["Intérieur du col","داخل الياقة"],
+ "Placement diagram · wearer’s side":["Schéma · côté de la personne","رسم توضيحي حسب جهة من يرتدي القطعة"],
+ "Image exceeds 12 megapixels":["Image supérieure à 12 mégapixels","الصورة أكبر من 12 ميغابكسل"],
   Home: ["Accueil", "الرئيسية"],
   Shop: ["Boutique", "المتجر"],
   "Design Studio": ["Studio", "الاستوديو"],

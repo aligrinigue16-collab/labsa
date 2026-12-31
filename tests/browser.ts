@@ -150,6 +150,14 @@ export async function browserFlow(
   assert.equal(await customer.locator("#words").inputValue(), "LEBSA");
   await action("redo");
   assert.equal(await customer.locator("#words").inputValue(), "TUNIS");
+  await action("side:2");
+  await action("text");
+  await customer.locator("#words").fill("LEFT");
+  await action("side:3");
+  assert.equal(await customer.locator("#words").count(), 0);
+  await action("side:2");
+  assert.equal(await customer.locator("#words").inputValue(), "LEFT");
+  await action("delete");
   await action("side:1");
   await customer.evaluate(() => {
     window.puter = {
@@ -184,6 +192,10 @@ export async function browserFlow(
     .filter({ hasText: "Sunburst" })
     .waitFor();
   await customer.locator("#artPlace").click();
+  await customer
+    .locator("#saveState")
+    .filter({ hasText: "Draft saved online" })
+    .waitFor();
   await customer.locator('a[href="#save"]').click();
   await customer.getByRole("button", { name: "Save online" }).click();
   await customer.getByRole("button", { name: "Edit", exact: true }).click();

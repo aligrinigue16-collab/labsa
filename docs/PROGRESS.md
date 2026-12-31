@@ -44,3 +44,7 @@ The Supabase adapter now requires verified email identities. Added owner-only di
 ## 2026-12-31 · Database and precision
 
 Added relational catalogue options, five print areas, design projects, version keys, assets, previews, drafts, addresses, payments, creator campaigns, commissions, pricing and generation tables. Expanded RLS, foreign keys and checks. TND values now use decimal(14,3), and COD orders write a payment snapshot. The local-only seed script adds example weights and prototype pricing. npm run build passed. npm test passed 10/10, including upgrade of an existing design, repeated development seed, 96 variants and a 185.405 TND order. No live changes. These tables do not imply the associated workflow endpoints exist. Next is the design engine.
+
+## 2026-12-31 · Persistent customization
+
+Added revision-checked cloud autosave, history, duplication, restore and archive with immutable order references. Five independent zones include the wearer's left and right sleeves. Private originals, production PNGs with placements and DPI, and four previews use separate keys. Added localized Studio and account controls, file validation, download checks, openapi.yaml and startup instructions. npm run build and npm test passed 11/11 on disposable PostgreSQL and mobile Chrome. No real storage or manufacturing check. Side diagrams are schematic. A calibrated 360° viewer still needs assets. Next is the opt-in image worker.

@@ -18,12 +18,28 @@ export type FileInfo = {
     }[];
   };
 };
-export type Saved = Omit<Design, "layers"> & {
-  id: string;
-  price: number;
-  createdAt: string;
-  printFiles: FileInfo[];
+export type Editable = Design & {
+  projectId?: string;
+  baseVersion?: number;
+  side?: number;
 };
+export type Media = {
+  previews: { id: string; view: string }[];
+  designLayers: {
+    side: number;
+    position: number;
+    asset: { id: string; width: number; height: number; mime: string };
+  }[];
+};
+export type Saved = Omit<Design, "layers"> &
+  Media & {
+    projectId: string;
+    version: number;
+    id: string;
+    price: number;
+    createdAt: string;
+    printFiles: FileInfo[];
+  };
 export type Me = {
   id: string;
   role: "customer" | "admin" | "atelier" | "creator" | "super_admin";
@@ -46,7 +62,7 @@ export type Order = {
     fabric: string;
     method: string;
   };
-  items: { description: string; qty: number; files: FileInfo[] }[];
+  items: (Media & { description: string; qty: number; files: FileInfo[] })[];
 };
 export type Line = {
   key: string;
@@ -61,7 +77,8 @@ declare global {
     storefront: {
       cart(): Line[];
       bag(): void;
-      design(): Design;
+      design(): Editable;
+      saved(value: Saved): void;
       edit(value: Design): void;
       put(d: Saved): void;
       sync(key: string, id: string): void;

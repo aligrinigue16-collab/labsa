@@ -1,3 +1,4 @@
+import { MediaLinks, zoneLabel } from "./Designs";
 import React, { useState } from "react";
 import { api, date, t, type FileInfo, type Me, type Order } from "./client";
 import { margin } from "../../../packages/shared/domain.ts";
@@ -29,8 +30,7 @@ const verbs: Record<string, string> = {
   CANCELLED: t("Cancel order", "Annuler", "إلغاء الطلب"),
   RETURNED: t("Record return", "Enregistrer le retour", "تسجيل الإرجاع"),
 };
-const side = (s: number) =>
-  s ? t("Back", "Dos", "الخلف") : t("Front", "Devant", "الأمام");
+const side = zoneLabel;
 export function Files({ files }: { files: FileInfo[] }) {
   const [error, setError] = useState("");
   async function download(id: string) {
@@ -224,7 +224,10 @@ export function Orders({
                     {i.qty} × {i.description}
                   </b>
                   {(!revoked || me.role !== "atelier") && (
-                    <Files files={i.files} />
+                    <>
+                      <MediaLinks media={i} />
+                      <Files files={i.files} />
+                    </>
                   )}
                 </div>
               ))}

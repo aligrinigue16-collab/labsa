@@ -9,7 +9,7 @@ const binary = z.int().min(0).max(1);
 const point = z.number().min(0).max(1000);
 const raster = z
   .string()
-  .max(8000000)
+  .max(16800064)
   .regex(/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/);
 const layer = z
   .object({
@@ -36,14 +36,28 @@ const layer = z
     ]),
   );
 const side = z.array(layer).max(10);
-export const design = z
+export const zones = [
+  "front",
+  "back",
+  "left_sleeve",
+  "right_sleeve",
+  "neck_label",
+] as const;
+export const garment = z
   .object({
     kind: binary,
     shade: z.int().min(0).max(4),
     size,
-    layers: z.tuple([side, side]),
+    gsm: z.int().optional(),
+    method: z.enum(["DTF", "DTG"]).default("DTF"),
+    layers: z.union([
+      z.tuple([side, side]),
+      z.tuple([side, side, side, side, side]),
+    ]),
   })
-  .refine((d) => d.layers.flat().length > 0);
+  .transform((d) => ({ ...d, gsm: d.gsm ?? (d.kind ? 320 : 240) }))
+  .refine((d) => (d.kind ? [320, 400] : [180, 240]).includes(d.gsm));
+export const design = garment.refine((d) => d.layers.flat().length > 0);
 export type Design = z.infer<typeof design>;
 export function price(d: Design) {
   return (

@@ -7,6 +7,44 @@ servers:
 security:
   - bearer: []
 components:
+  schemas:
+    Layer:
+      type: object
+      required: [x,y,angle,scale]
+      properties:
+        x: {type: number, minimum: 0, maximum: 1000}
+        y: {type: number, minimum: 0, maximum: 1000}
+        angle: {type: number, minimum: -180, maximum: 180}
+        scale: {type: number, minimum: 8, maximum: 42}
+        text: {type: string, maxLength: 50}
+        face: {enum: [Bold, Condensed, Serif, Mono]}
+        ink: {type: string, pattern: '^#[a-fA-F0-9]{6}$'}
+        src: {type: string, description: "PNG, JPEG or WebP data URI or an allowed starter path"}
+        original: {type: string, description: Original before background removal}
+      anyOf:
+        - required: [src]
+        - required: [text,face,ink]
+    Design:
+      type: object
+      required: [kind,shade,size,layers]
+      properties:
+        kind: {enum: [0,1], description: "0 oversized T-shirt, 1 hoodie"}
+        shade: {type: integer, minimum: 0, maximum: 4}
+        size: {enum: [XS,S,M,L,XL,XXL]}
+        gsm: {enum: [180,240,320,400]}
+        method: {enum: [DTF,DTG]}
+        projectId: {type: string, format: uuid}
+        baseVersion: {type: integer, minimum: 1}
+        layers:
+          type: array
+          description: Front, back, wearer left sleeve, wearer right sleeve and inside neck label. Two-zone legacy inputs also work.
+          oneOf:
+            - {minItems: 2, maxItems: 2}
+            - {minItems: 5, maxItems: 5}
+          items:
+            type: array
+            maxItems: 10
+            items: {$ref: "#/components/schemas/Layer"}
   securitySchemes:
     bearer:
       type: http
@@ -99,4 +137,78 @@ paths:
       summary: Return recent audit entries and provider usage for administrators
       responses:
         "200": { description: Audit log and usage }
+        default: { $ref: "#/components/responses/Error" }
+  /draft:
+    get:
+      summary: Read the private autosave or null
+      responses:
+        "200": { description: Success }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      summary: Update the private draft using expectedRevision (zero for first write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: "#/components/schemas/Design"}
+                - {type: object, required: [expectedRevision], properties: {expectedRevision: {type: integer, minimum: 0}}}
+      responses:
+        "200": { description: Success }
+        default: { $ref: "#/components/responses/Error" }
+  /designs:
+    post:
+      summary: Save a new project or append using projectId and baseVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Design"
+      responses:
+        "200": { description: Success }
+        default: { $ref: "#/components/responses/Error" }
+  /designs/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: Read an owned immutable version
+      responses:
+        "200": { description: Success }
+        default: { $ref: "#/components/responses/Error" }
+  /designs/{id}/duplicate:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      summary: Create an independent project from an owned revision
+      responses:
+        "200": { description: Success }
+        default: { $ref: "#/components/responses/Error" }
+  /designs/{id}/restore:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      summary: Copy a past version to the head using the current baseVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseVersion]
+              properties: {baseVersion: {type: integer, minimum: 1}}
+      responses:
+        "200": { description: Success }
+        default: { $ref: "#/components/responses/Error" }
+  /projects/{id}/versions:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: List saved versions from newest to oldest
+      responses:
+        "200": { description: Success }
+        default: { $ref: "#/components/responses/Error" }
+  /projects/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      summary: Archive a project while retaining ordered files
+      responses:
+        "200": { description: Success }
         default: { $ref: "#/components/responses/Error" }

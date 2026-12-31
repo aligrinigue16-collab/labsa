@@ -1,3 +1,4 @@
+import { History, Resume, useDraft, MediaLinks } from "./Designs";
 import { Profile, Reset, EmailLinks } from "./Account";
 import { recovering } from "./client";
 import { canDesign, isAdmin } from "../../../packages/shared/domain.ts";
@@ -366,8 +367,8 @@ function Dashboard({ page }: { page: string }) {
             <div className="box">
               <p>
                 {t(
-                  "Create an editable copy in your account.",
-                  "Conservez une copie modifiable dans votre compte.",
+                  "Save a new version in your account.",
+                  "Enregistrez une nouvelle version dans votre compte.",
                   "احفظ نسخة قابلة للتعديل في حسابك.",
                 )}
               </p>
@@ -375,7 +376,8 @@ function Dashboard({ page }: { page: string }) {
                 className="primary"
                 onClick={() =>
                   run(async () => {
-                    const parsed = design.safeParse(shop().design());
+                    const snapshot = shop().design();
+                    const parsed = design.safeParse(snapshot);
                     if (!parsed.success)
                       throw Error(
                         t(
@@ -384,7 +386,13 @@ function Dashboard({ page }: { page: string }) {
                           "أضف نصًا أو صورة صالحة.",
                         ),
                       );
-                    await api("designs", parsed.data);
+                    shop().saved(
+                      await api<Saved>("designs", {
+                        ...parsed.data,
+                        projectId: snapshot.projectId,
+                        baseVersion: snapshot.baseVersion,
+                      }),
+                    );
                     location.hash = "account";
                   })
                 }
@@ -407,6 +415,7 @@ function Dashboard({ page }: { page: string }) {
                       + {t("Design Studio", "Studio", "الاستوديو")}
                     </a>
                   </div>
+                  <Resume />
                   {me.designs.map((d) => (
                     <article key={d.id} className="box">
                       <div className="pair">
@@ -416,7 +425,12 @@ function Dashboard({ page }: { page: string }) {
                         </h3>
                         <b>{d.price} TND</b>
                       </div>
-                      <small>{date(d.createdAt)}</small>
+                      <small>
+                        v{d.version} · {date(d.createdAt)} · {d.gsm} g/m² ·{" "}
+                        {d.method}
+                      </small>
+                      <MediaLinks media={d} />
+                      <History design={d} run={run} />
                       <Files files={d.printFiles} />
                       <div className="pair">
                         <button
@@ -453,6 +467,7 @@ function App() {
   const [page, setPage] = useState(route);
   const [reset, setReset] = useState(recovering);
   const [user, setUser] = useState("");
+  useDraft(user);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     function change() {

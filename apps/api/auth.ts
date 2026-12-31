@@ -5,9 +5,7 @@ import { check, limit } from "./http.ts";
 import { isAdmin, roles } from "../../packages/shared/domain.ts";
 
 export interface AuthService {
-  authenticate(
-    token: string,
-  ): Promise<{
+  authenticate(token: string): Promise<{
     id: string;
     email?: string;
     email_confirmed_at?: string | null;

@@ -124,7 +124,7 @@ const artwork=(()=>{
   $('#artLogin').hidden=!window.lebsaAI||window.signedIn;
   $('#artForm').hidden=!window.lebsaAI||!window.signedIn;
   $('#useIdea').hidden=!window.lebsaAI||!window.signedIn;
-  $('#artPlace').textContent=tr('Add to '+(design.side?'back':'front'));
+  $('#artPlace').textContent=design.side>1?'+ '+tr(zoneNames[design.side]):tr('Add to '+(design.side?'back':'front'));
  }
  function thumbs(list){
   return list.map((item,i)=>{

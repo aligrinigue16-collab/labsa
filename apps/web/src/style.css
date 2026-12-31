@@ -207,3 +207,55 @@ button:disabled {
     font-size: 13px;
   }
 }
+.board .sideSwitch {
+  display: flex;
+  max-width: 100%;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.board .sideSwitch button {
+  font-size: 12px;
+  padding: 7px 9px;
+}
+.garment-options,
+.views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.garment-options select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.views figure {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+}
+.views img {
+  width: 100%;
+  border-radius: 8px;
+}
+.portal details button.link {
+  min-height: 44px;
+  margin-inline-end: 8px;
+}
+#saveState:empty {
+  display: none;
+}
+@media (min-width: 640px) {
+  .views {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .board .sideSwitch button {
+    font-size: 11px;
+    padding: 7px 5px;
+  }
+  .panel * {
+    scroll-margin-top: calc(30svh + 130px);
+  }
+}
