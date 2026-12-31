@@ -1,0 +1,7 @@
+# LEBSA artwork service
+
+Node 24 runs the TypeScript directly. Run node backend/test.mjs for isolated tests and node backend/server.ts for the API. Serve dist separately. STUDIO_ORIGIN defaults to the public LEBSA site. Set it to your exact local origin and adjust the API constant in dist/art.js for local development.
+
+Use the existing free Render service. The blueprint is for fresh installations only. Run setup.sql once on a dedicated LEBSA Supabase project after checking for conflicts. Keep email confirmation enabled and set the Auth site URL to the studio. Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SERVICE_ROLE_KEY in Render secrets. Never put the service key in dist. Check /health and /config. Sign in again after page reload or token expiry.
+
+Leave MAX_AI_ATTEMPTS at zero and OPENAI_API_KEY unset for zero OpenAI spending. Local recoloring, starter graphics and uploads work without these. Paid operation requires a server API key and a positive integer lifetime attempt ceiling. That ceiling counts failed and timed-out calls too. It is not a dollar budget. Each verified user gets three lifetime successful generations. Pending requests hold one credit for up to ten minutes. A storage or model failure releases it. Review stale pending jobs and orphaned objects after crashes. No automatic retry. Saved PNG files are private. Signing out clears the artwork panel but layers already placed in the editor remain on the device.
