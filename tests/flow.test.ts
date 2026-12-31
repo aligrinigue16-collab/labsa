@@ -735,6 +735,91 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       );
     },
   );
+  await t.test(
+    "creator publishing, private prints, deadline, withdrawal, atomic activation and commissions",
+    async () => {
+      await call("artist", "me");
+      const profile = { slug: "tunisia-art", bio: "Test" };
+      await call("artist", "creator", profile, 403, "PUT");
+      await db.user.update({
+        where: { id: "artist" },
+        data: { role: "creator" },
+      });
+      await call("artist", "creator", profile, 200, "PUT");
+      const art = await call("artist", "designs", {
+        kind: 1,
+        shade: 1,
+        size: "M",
+        layers,
+      });
+      await call(
+        "artist",
+        "collections",
+        { title: "Test", designs: [d.id] },
+        404,
+      );
+      const collection = await call("artist", "collections", {
+        title: "Test",
+        designs: [art.id],
+      });
+      const terms = {
+        collectionId: collection.id,
+        designId: art.id,
+        minQuantity: 5,
+        deadline: new Date(Date.now() + 3600000).toISOString(),
+      };
+      await call(
+        "artist",
+        "drops",
+        { ...terms, deadline: new Date(0).toISOString() },
+        400,
+      );
+      const drop = await call("artist", "drops", terms);
+      assert.equal(drop.unitPrice, 77.4);
+      const page = await call("other", "collections");
+      assert.equal(page[0].designs[0].printFiles, undefined);
+      await call("other", "collection-previews/" + art.previews[0].id);
+      await call(
+        "other",
+        "collection-previews/" + d.previews[0].id,
+        undefined,
+        404,
+      );
+      const route = "drops/" + drop.id + "/participation";
+      const pledge = { qty: 2, address: payload.address, expectedTotal: 162.8 };
+      await call("artist", route, pledge, 403, "PUT");
+      await call("guest", route, pledge, 403, "PUT");
+      await call("other", route, { ...pledge, expectedTotal: 1 }, 409, "PUT");
+      await call("other", route, pledge, 200, "PUT");
+      await call("other", route, undefined, 200, "DELETE");
+      assert.equal((await call("other", "participations")).length, 0);
+      await call("other", route, pledge, 200, "PUT");
+      assert.equal(
+        (
+          await call(
+            "c",
+            route,
+            { ...pledge, qty: 3, expectedTotal: 240.2 },
+            200,
+            "PUT",
+          )
+        ).status,
+        "ACTIVE",
+      );
+      await call("other", route, pledge, 409, "PUT");
+      const commissions = await call("artist", "creator/commissions");
+      assert.deepEqual(
+        commissions
+          .map((c: any) => c.amount)
+          .sort((a: number, b: number) => a - b),
+        [7.74, 11.61],
+      );
+      const participant = (await call("other", "participations"))[0];
+      assert(participant.orderId);
+      assert.equal(participant.address, undefined);
+      await call("other", "files/" + art.printFiles[0].id, undefined, 404);
+    },
+  );
   const usage = await call("admin", "audit");
   assert(
     usage.ai.some(

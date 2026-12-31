@@ -23,6 +23,7 @@ export const pricing = z.strictObject({
   marginBps: z.int().min(0).max(10000),
   quantityTiers: tiers,
   groupTiers: tiers,
+  commissionBps: z.int().min(0).max(10000).optional(),
 });
 type Rates = z.infer<typeof pricing>;
 type DB = Prisma.TransactionClient;

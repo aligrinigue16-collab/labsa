@@ -73,6 +73,7 @@ model Variant {
 }
 
 model Design {
+  drops        GroupDrop[]
   projectId    String
   project      DesignProject      @relation(fields: [projectId, userId], references: [id, userId])
   version      Int                @default(1)
@@ -153,6 +154,7 @@ model CartItem {
 }
 
 model Order {
+  participation           DropParticipant?
   payments                Payment[]
   deliveryFee             Decimal?          @db.Decimal(14, 3)
   cancellationRequestedAt DateTime?
@@ -479,19 +481,28 @@ model CollectionDesign {
 }
 
 model GroupDrop {
-  id           String            @id @default(uuid())
-  collectionId String
-  collection   Collection        @relation(fields: [collectionId], references: [id])
-  minQuantity  Int
-  deadline     DateTime
-  status       String            @default("OPEN")
-  participants DropParticipant[]
+  designId      String?
+  design        Design?           @relation(fields: [designId], references: [id])
+  unitPrice     Decimal?          @db.Decimal(14, 3)
+  deliveryFee   Decimal?          @db.Decimal(14, 3)
+  commissionBps Int?
+  id            String            @id @default(uuid())
+  collectionId  String
+  collection    Collection        @relation(fields: [collectionId], references: [id])
+  minQuantity   Int
+  deadline      DateTime
+  status        String            @default("OPEN")
+  participants  DropParticipant[]
 
+  @@index([designId])
   @@index([collectionId])
   @@index([status, deadline])
 }
 
 model DropParticipant {
+  address   Json?
+  orderId   String?   @unique
+  order     Order?    @relation(fields: [orderId], references: [id])
   dropId    String
   drop      GroupDrop @relation(fields: [dropId], references: [id])
   userId    String

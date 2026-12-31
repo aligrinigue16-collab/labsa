@@ -64,3 +64,7 @@ Added owner-scoped revisioned cart replacement and restoration on review, verifi
 ## 2026-12-31 · Atelier jobs
 
 Added private QC uploads, authorized signed downloads, issue notes, canonical stage aliases, assigned workshop handover and delivered fee totals. Assignment checks the print methods on purchased revisions. npm run build and npm test passed 15/15 including isolation across two workshops and the customer, malformed photos, handover and fee totals. Actual manufacturing, delivery carriers, print calibration and payouts remain unverified. Next are creators and campaigns.
+
+## 2026-12-31 · Creators and group orders
+
+Added creator profiles, owned public collections, limited preview access, time-bounded drops and per-member commitments. The minimum tier freezes the price and commission terms. Activation creates confirmed COD orders and commission rows in one transaction. npm run build passed. npm test passed 16/16 with withdrawal, deadline rejection, threshold activation, privacy and two commissions. These are APIs. Creator publishing screens, settlement and retention operations remain. Next is administration.

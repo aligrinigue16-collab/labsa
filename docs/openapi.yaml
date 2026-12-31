@@ -350,3 +350,83 @@ paths:
       summary: Short-lived QC download for assigned workshop or admin
       responses:
         "200": {description: Signed URL}
+  /collections:
+    get:
+      security: []
+      summary: Public creator profiles, designs, preview IDs and open campaigns
+      responses:
+        "200": {description: Published collections}
+    post:
+      summary: Publish a named collection of owned immutable design IDs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [title, designs], properties: {title: {type: string}, designs: {type: array, items: {type: string, format: uuid}}}}
+      responses:
+        "200": {description: Collection created}
+  /collection-previews/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get:
+      security: []
+      summary: Public signed preview for a published design
+      responses:
+        "200": {description: Expiring URL}
+  /creator:
+    put:
+      summary: Set public creator slug and bio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [slug,bio], properties: {slug: {type: string}, bio: {type: string}}}
+      responses:
+        "200": {description: Creator profile}
+  /creator/commissions:
+    get:
+      summary: Personal commissions and linked order states
+      responses:
+        "200": {description: Commission history}
+  /drops:
+    post:
+      summary: Open a fixed-price group campaign using the minimum quantity tier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [collectionId,designId,minQuantity,deadline]
+              properties:
+                collectionId: {type: string, format: uuid}
+                designId: {type: string, format: uuid}
+                minQuantity: {type: integer, minimum: 2, maximum: 250}
+                deadline: {type: string, format: date-time}
+      responses:
+        "200": {description: Campaign terms}
+  /participations:
+    get:
+      summary: Caller’s current commitments and activated order IDs
+      responses:
+        "200": {description: Commitments}
+  /drops/{id}/participation:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    put:
+      summary: Commit to COD at the published price including delivery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qty,address,expectedTotal]
+              properties:
+                qty: {type: integer, minimum: 1, maximum: 50}
+                expectedTotal: {type: number, multipleOf: 0.001}
+                address: {$ref: "#/components/schemas/Checkout/allOf/1/properties/address"}
+      responses:
+        "200": {description: OPEN or ACTIVE with quantity}
+    delete:
+      summary: Withdraw an unconverted pledge
+      responses:
+        "200": {description: Withdrawal processed}

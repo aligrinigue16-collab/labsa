@@ -55,3 +55,7 @@ Review order resolves device snapshots and saves a server cart. My account can r
 ## Production jobs
 
 GET /api/orders includes the authorized workshop’s job, fee, deadline, stage, item details and photo IDs. For a mixed job use DTF+DTG. Supply a note with ISSUE. Stage names keep the existing tracking timeline. ASSIGNED maps to PENDING, CUTTING and SEWING to IN_PRODUCTION, READY_FOR_PICKUP to READY, SHIPPED to HANDED_TO_DELIVERY and DELIVERED to COMPLETED. The workshop can hand over ready work. The administrator records delivery and COD collection. Earnings are fees on delivered orders, independent of payouts. Up to twelve private photos per job are accepted during quality control, rework and incident investigation.
+
+## Creator campaigns
+
+Creators set a public slug and bio, publish owned versions and open a campaign for one version and size. The group tier uses the minimum quantity. The unit price, delivery and commission rate are fixed at opening. A verified member commits a quantity and delivery details at the expected COD total. Before activation, PUT replaces the commitment and DELETE withdraws it. A row lock serializes changes. Hitting the minimum creates confirmed orders ready for admin assignment and records commissions. Public endpoints expose only published previews and aggregate quantities. Expired campaigns stop accepting commitments. An automatic cleanup schedule for expired addresses is still needed.

@@ -12,6 +12,7 @@ import { actor, admin, accounts, type AuthService } from "./auth.ts";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { workshop, jobStage } from "./workshop.ts";
+import { publicCollections, campaigns } from "./campaigns.ts";
 import { commerce } from "./commerce.ts";
 import {
   isAdmin,
@@ -82,6 +83,7 @@ export function application(
         })),
     );
   });
+  publicCollections(api, db, services);
   accounts(api, db, services);
   designRoutes(api, db, services);
   generations(api, db, services);
@@ -100,6 +102,7 @@ export function application(
   });
   api.use(express.json({ limit: "64kb" }));
   commerce(api, db, services);
+  campaigns(api, db, services);
   api.get("/orders", async (req, res) => {
     const { role, id, atelierMember: m } = actor(res);
     const staff = role === "atelier",
@@ -121,6 +124,7 @@ export function application(
           include: {
             design: {
               select: {
+                userId: true,
                 printFiles: files,
                 previews: views,
                 designLayers: sources,
@@ -164,17 +168,20 @@ export function application(
           description: i.description,
           qty: i.qty,
           designLayers:
-            staff && ["REJECTED", "CANCELLED"].includes(o.status)
+            (!boss && !staff && i.design?.userId !== id) ||
+            (staff && ["REJECTED", "CANCELLED"].includes(o.status))
               ? []
               : (i.design?.designLayers ?? []),
           previews:
-            staff && ["REJECTED", "CANCELLED"].includes(o.status)
+            (!boss && !staff && i.design?.userId !== id) ||
+            (staff && ["REJECTED", "CANCELLED"].includes(o.status))
               ? []
               : (i.design?.previews ?? []),
           method: i.design?.method,
           gsm: i.design?.gsm,
           files:
-            staff && ["REJECTED", "CANCELLED"].includes(o.status)
+            (!boss && !staff && i.design?.userId !== id) ||
+            (staff && ["REJECTED", "CANCELLED"].includes(o.status))
               ? []
               : (i.design?.printFiles ?? []),
         })),

@@ -22,7 +22,8 @@ export async function seedDevelopment(db: PrismaClient) {
         layerRounding: 1000,
         marginBps: 0,
         quantityTiers: [],
-        groupTiers: [],
+        commissionBps:500,
+        groupTiers: [{min:5,bps:1000}],
       },
     },
   });

@@ -18,7 +18,7 @@ function owner(res: express.Response) {
 type PaymentAdapter = (
   amount: Prisma.Decimal,
 ) => Prisma.PaymentCreateWithoutOrderInput;
-const cod: PaymentAdapter = (amount) => ({
+export const cod: PaymentAdapter = (amount) => ({
   amount,
   method: "COD",
   state: "PENDING",
