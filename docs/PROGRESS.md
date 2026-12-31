@@ -24,3 +24,11 @@ npm run build passed with the existing Zod annotation warnings. npm test passed 
 ## 2026-12-31 · LEBSA integration preparation
 
 Inspected the confirmed Render workspace and found no LEBSA project or web service. The Supabase connector did not list a dedicated LEBSA organization. Kept existing unrelated infrastructure untouched. Added render.yaml for LEBSA / development / lebsa-api using the free Frankfurt plan, explicit manual deploys, private Supabase inputs and /healthz. Documented setup in V4_LOCAL.md. The Render public JSON Schema validation passed. npm run build passed with existing Zod warnings. npm test passed 6/6, including readiness before and after migration on disposable PostgreSQL. No live database, storage, or deploy verification. The GitHub repository has only main, so Render needs an authorized remote V4 branch and a separate Blueprint plan. Supabase needs a dedicated free organization first.
+
+## 2026-12-31 · Render Blueprint linked, pending Supabase and API source
+
+Verified the supplied ChatGPT Sites URL is active at V3 and has no Supabase or Render environment keys. It was left unchanged. The public GitHub development/v4 branch was created from main da58346 with only render.yaml added in 7767b31. The full V4 application remains in this local checkout with a separate history. Do not force-push. Before a future approved deployment, integrate the reviewed application changes on top of the remote branch, retaining its README and V3 snapshot, then generate a fresh plan.
+
+The LEBSA Blueprint plan references that configuration commit. The proposed development web service is lebsa-api on the free Frankfurt plan. Render confirmed autoSync=false and no active Blueprint resources. The plan has not been applied. It is not runnable with only the configuration file. No credentials were published. Supabase still needs a separate LEBSA organization visible to the connector, a project, secure server settings, schema and private storage. No paid resources or deploys.
+
+Local npm run build passed with the existing Zod annotation warnings. npm test passed 6/6. The remote diff contains only render.yaml and matches the local file exactly.
