@@ -76,12 +76,14 @@ export const basket = z.object({
     .max(30),
 });
 export const checkout = basket.extend({
+  cartRevision: z.int().positive().optional(),
   key: z.uuid(),
   expectedTotal: z.number().multipleOf(0.001).positive(),
   address: z.object({
     name: z.string().trim().min(2).max(100),
     phone: z.string().regex(/^[2-579]\d{7}$/),
     region: z.enum(regions),
+    city: z.string().trim().min(2).max(100),
     street: z.string().trim().min(5).max(250),
   }),
 });

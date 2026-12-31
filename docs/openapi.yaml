@@ -8,6 +8,43 @@ security:
   - bearer: []
 components:
   schemas:
+    Basket:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [qty,size]
+            oneOf:
+              - required: [designId]
+              - required: [product]
+            properties:
+              qty: {type: integer, minimum: 1, maximum: 50}
+              product: {type: integer, minimum: 0, maximum: 7}
+              designId: {type: string, format: uuid}
+              size: {enum: [XS,S,M,L,XL,XXL]}
+              gsm: {enum: [180,240,320,400]}
+    Checkout:
+      allOf:
+        - {$ref: "#/components/schemas/Basket"}
+        - type: object
+          required: [address,key,expectedTotal]
+          properties:
+            key: {type: string, format: uuid}
+            cartRevision: {type: integer, minimum: 1}
+            expectedTotal: {type: number, multipleOf: 0.001}
+            address:
+              type: object
+              required: [name,phone,region,city,street]
+              properties:
+                name: {type: string}
+                phone: {type: string, pattern: '^[2-579][0-9]{7}$'}
+                region: {type: string, description: Tunisian governorate}
+                city: {type: string}
+                street: {type: string}
     Layer:
       type: object
       required: [x,y,angle,scale]
@@ -102,12 +139,22 @@ paths:
         "200": { description: Order history or assigned jobs }
         default: { $ref: "#/components/responses/Error" }
     post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Checkout"}
       summary: Place a COD order with a unique retry key and server-checked quote
       responses:
         "200": { description: Order ID and total }
         default: { $ref: "#/components/responses/Error" }
   /quote:
     post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Basket"}
       summary: Resolve owned design revisions and active catalogue variants into a TND quote
       responses:
         "200": { description: Item descriptions, quantities, prices and total }
@@ -257,3 +304,27 @@ paths:
       responses:
         "200": {description: Active products}
         "503": {description: No approved pricing configuration}
+  /cart:
+    get:
+      summary: Current account or anonymous session cart
+      responses:
+        "200": {description: Revision and basket}
+    put:
+      summary: Replace cart or clear with empty items using current revision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: "#/components/schemas/Basket"}
+                - {type: object, required: [revision], properties: {revision: {type: integer, minimum: 0}}}
+      responses:
+        "200": {description: Next revision}
+        "409": {description: Reload before replacing}
+  /orders/{id}/cancellation:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    post:
+      summary: Request cancellation before atelier acceptance
+      responses:
+        "200": {description: Request recorded for administrator review}

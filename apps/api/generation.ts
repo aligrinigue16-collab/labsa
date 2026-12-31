@@ -38,7 +38,7 @@ const input = z
   .refine((x) => !(x.reference && x.previous));
 function owner(res: express.Response) {
   const u = actor(res);
-  check(canDesign(u.role));
+  check(canDesign(u.role) && !res.locals.guest);
   return u.id;
 }
 export function generations(

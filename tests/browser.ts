@@ -210,6 +210,7 @@ export async function browserFlow(
   await customer.locator("[name=name]").fill("Test Customer");
   await customer.locator("[name=phone]").fill("22123456");
   await customer.locator("[name=region]").selectOption("Tunis");
+  await customer.locator("[name=city]").fill("Tunis");
   await customer.locator("[name=street]").fill("Rue de Tunis");
   await fit(customer);
   await customer.getByRole("button", { name: /Place order/ }).click();

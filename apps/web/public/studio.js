@@ -198,6 +198,10 @@ function preview(exporting){
 }
 window.storefront={
  cart:()=>structuredClone(cart),
+ restoreCart(lines){
+ cart=lines.map(l=>l.designId?{key:l.designId,...l,name:l.kind?'Hoodie':'T-shirt',color:fabrics[l.shade],pic:'img/blank'+(l.kind*2)+'.webp',price:null}:{...items[l.product],...l,key:l.product+'-'+l.size+'-'+l.gsm});
+ save('cart',cart);header()
+ },
  bag,toast,
  design:()=>structuredClone(design),
  saved(d){design.projectId=d.projectId;design.baseVersion=d.version;past.length=future.length=0;changed()},

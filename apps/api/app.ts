@@ -1,4 +1,4 @@
-import { quote, rates, unit } from "./pricing.ts";
+import { rates, unit } from "./pricing.ts";
 import { generations, type ImageProvider } from "./generation.ts";
 import express from "express";
 import {
@@ -11,14 +11,12 @@ import {
 import { actor, admin, accounts, type AuthService } from "./auth.ts";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { z } from "zod";
-import { createHash } from "node:crypto";
+import { commerce } from "./commerce.ts";
 import {
   isAdmin,
   canDesign,
   actions,
   zones,
-  basket,
-  checkout,
   models,
 } from "../../packages/shared/domain.ts";
 import { files, views, sources, designRoutes, library } from "./designs.ts";
@@ -59,7 +57,7 @@ export function application(
     const r = await rates(db, services.developmentPricing);
     const products = await db.product.findMany({
       where: { active: true },
-      include: { variants: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
+      include: { variants: { orderBy: [{ id: "asc" }] } },
     });
     res.json(
       products
@@ -91,69 +89,15 @@ export function application(
     res.json({
       id,
       role,
-      generation: !!services.images && canDesign(role),
+      guest: res.locals.guest,
+      generation: !res.locals.guest && !!services.images && canDesign(role),
       profile: actor(res).profile ? { name: actor(res).profile!.name } : null,
       designs: canDesign(role) ? await library(db, id) : [],
       ateliers: isAdmin(role) ? await db.atelier.findMany() : [],
     });
   });
   api.use(express.json({ limit: "64kb" }));
-  api.post("/quote", async (req, res) => {
-    const { id, role } = actor(res);
-    check(canDesign(role));
-    res.json(
-      await quote(
-        db,
-        id,
-        basket.parse(req.body).items,
-        services.developmentPricing,
-      ),
-    );
-  });
-  api.post("/orders", async (req, res) => {
-    const { id: userId, role } = actor(res);
-    check(canDesign(role));
-    const input = checkout.parse(req.body);
-    const { address, key, items, expectedTotal } = input;
-    const requestHash = createHash("sha256")
-      .update(JSON.stringify(input))
-      .digest("hex");
-    const where = { userId_key: { userId, key } };
-    const existing = await db.order.findUnique({ where });
-    if (existing) {
-      check(existing.requestHash === requestHash, 409);
-      return res.json({ id: existing.id, total: existing.total });
-    }
-    const { total, lines, deliveryFee } = await quote(
-      db,
-      userId,
-      items,
-      services.developmentPricing,
-    );
-    check(total.equals(expectedTotal), 409);
-    const result = await db.order
-      .upsert({
-        where,
-        update: {},
-        create: {
-          key,
-          requestHash,
-          address,
-          userId,
-          total,
-          deliveryFee,
-          payments: { create: { amount: total } },
-          orderItems: { create: lines },
-          productionEvents: { create: { userId, status: "PENDING" } },
-        },
-      })
-      .catch(async (e) => {
-        if (e.code === "P2002") return db.order.findUniqueOrThrow({ where });
-        throw e;
-      });
-    check(result.requestHash === requestHash, 409);
-    res.json({ id: result.id, total: result.total });
-  });
+  commerce(api, db, services);
   api.get("/orders", async (req, res) => {
     const { role, id, atelierMember: m } = actor(res);
     const staff = role === "atelier",
@@ -189,6 +133,7 @@ export function application(
         id: o.id,
         status: o.status,
         createdAt: o.createdAt,
+        cancellationRequestedAt: !staff ? o.cancellationRequestedAt : undefined,
         actions: actions(role, o.status),
         events: o.productionEvents.map((e) => ({
           status: e.status,
@@ -327,6 +272,16 @@ export function application(
               o.productionJob?.atelierId === m.atelierId),
         );
         check(actions(role, o.status).includes(status), 409);
+        if (status === "CANCELLED")
+          await tx.payment.updateMany({
+            where: { orderId: id, state: "PENDING" },
+            data: { state: "CANCELLED" },
+          });
+        if (status === "DELIVERED")
+          await tx.payment.updateMany({
+            where: { orderId: id, method: "COD", state: "PENDING" },
+            data: { state: "COLLECTED" },
+          });
         if (status === "ASSIGNED") {
           check(
             atelierId &&

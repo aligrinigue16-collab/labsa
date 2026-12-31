@@ -7,6 +7,7 @@ import { isAdmin, roles } from "../../packages/shared/domain.ts";
 export interface AuthService {
   authenticate(token: string): Promise<{
     id: string;
+    is_anonymous?: boolean;
     email?: string;
     email_confirmed_at?: string | null;
   } | null>;
@@ -28,7 +29,9 @@ export function accounts(
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
     check(token, 401);
     const identity = await services.authenticate(token);
-    check(identity?.id && identity.email_confirmed_at, 401);
+    const guest = identity?.is_anonymous === true;
+    check(identity?.id && (guest || identity.email_confirmed_at), 401);
+    res.locals.guest = guest;
     // Only the verified subject identifies a user. Never copy role claims from metadata.
     const user = await db.user.upsert({
       where: { id: identity.id },
@@ -36,7 +39,7 @@ export function accounts(
       create: { id: identity.id, email: identity.email },
       include: { atelierMember: true, profile: true },
     });
-    check(roles.includes(user.role));
+    check(roles.includes(user.role) && (!guest || user.role === "customer"));
     res.locals.actor = user;
     next();
   });

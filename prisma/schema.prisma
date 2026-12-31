@@ -126,6 +126,7 @@ model GeneratedImage {
 }
 
 model Cart {
+  revision  Int        @default(1)
   id        String     @id @default(uuid())
   createdAt DateTime   @default(now())
   userId    String     @unique

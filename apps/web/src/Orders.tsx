@@ -179,7 +179,7 @@ export function Orders({
   const [error, setError] = useState("");
   const statuses = [...new Set(orders.map((o) => o.status))];
   const current = statuses.includes(filter) ? filter : "";
-  const staff = me.role !== "customer";
+  const staff = !["customer", "creator"].includes(me.role);
   return (
     <section className="stack">
       <div className="pair">
@@ -218,6 +218,31 @@ export function Orders({
                 </b>
                 <span className="badge">{labels[o.status]}</span>
               </div>
+              {o.cancellationRequestedAt && !revoked ? (
+                <p>
+                  {t(
+                    "Cancellation requested",
+                    "Annulation demandée",
+                    "تم طلب الإلغاء",
+                  )}
+                </p>
+              ) : (
+                !staff &&
+                ["PENDING", "CONFIRMED", "ASSIGNED"].includes(o.status) && (
+                  <button
+                    className="link"
+                    onClick={() =>
+                      run(() => api("orders/" + o.id + "/cancellation", {}))
+                    }
+                  >
+                    {t(
+                      "Request cancellation",
+                      "Demander l’annulation",
+                      "طلب الإلغاء",
+                    )}
+                  </button>
+                )
+              )}
               {o.items.map((i, k) => (
                 <div key={k} className="item">
                   <b>
@@ -235,7 +260,7 @@ export function Orders({
                 <p>
                   {address.name} · <bdi>{address.phone}</bdi>
                   <br />
-                  {address.street}, {address.region}
+                  {address.street}, {address.city} {address.region}
                 </p>
               )}
               {o.total != null && (

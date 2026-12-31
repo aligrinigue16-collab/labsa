@@ -56,3 +56,7 @@ Integrated the official OpenAI SDK behind ENABLE_OPENAI=false. Added private ref
 ## 2026-12-31 · Pricing and snapshots
 
 Configurable millime rules now price the saved placements, garment weight, method, layers, zones, discounts, margin and delivery. Quotes reprice immutable versions, and orders retain delivery separately. Removed V4 hardcoded storefront prices. Missing or development-only rules fail closed outside local development. npm run build and npm test passed 13/13. The multi-user test fixture needed an isolated higher request quota. Production policy remains unchanged. No confirmed commercial rates are available. Group tiers await campaign eligibility. Next are carts, guest checkout and cancellations.
+
+## 2026-12-31 · Persistent cart and COD
+
+Added owner-scoped revisioned cart replacement and restoration on review, verified anonymous Supabase checkout, Tunisian address and phone checks, payment adapter, transactional cart clearing, per-user retry serialization, tracking and cancellation requests. npm run build passed and npm test passed 14/14 after fixing the pricing gate and default variant selection. Includes concurrent checkout, guest isolation and mobile checkout. Device bag stays local until review. Anonymous sessions require project configuration and are lost at sign-out. No project configuration was changed. Next is atelier QC.

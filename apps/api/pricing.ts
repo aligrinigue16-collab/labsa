@@ -137,7 +137,7 @@ export async function quote(
           product: { active: true },
           gsm: i.gsm,
         },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        orderBy: [{ id: "asc" }],
         include: { product: true },
       });
       check(v, 404);

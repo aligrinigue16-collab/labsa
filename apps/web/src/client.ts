@@ -41,6 +41,7 @@ export type Saved = Omit<Design, "layers"> &
     printFiles: FileInfo[];
   };
 export type Me = {
+  guest: boolean;
   generation: boolean;
   id: string;
   role: "customer" | "admin" | "atelier" | "creator" | "super_admin";
@@ -49,6 +50,7 @@ export type Me = {
   ateliers: { id: string; name: string; capacity: number; fee: number }[];
 };
 export type Order = {
+  cancellationRequestedAt?: string;
   id: string;
   createdAt: string;
   status: string;
@@ -56,7 +58,13 @@ export type Order = {
   events: { status: string; at: string; note?: string }[];
   total?: number;
   deliveryFee?: number;
-  address?: { name: string; phone: string; region: string; street: string };
+  address?: {
+    name: string;
+    phone: string;
+    city?: string;
+    region: string;
+    street: string;
+  };
   job?: {
     atelierId: string;
     fee: number;
@@ -72,12 +80,14 @@ export type Line = {
   size: string;
   id?: number;
   designId?: string;
+  gsm?: number;
   snapshot?: Design;
 };
 declare global {
   interface Window {
     storefront: {
       cart(): Line[];
+      restoreCart(items: unknown[]): void;
       bag(): void;
       design(): Editable;
       saved(value: Saved): void;
@@ -213,7 +223,7 @@ auth?.onAuthStateChange((event, session) => {
     location.hash = "account";
   }
   if (event === "SIGNED_OUT" || event === "USER_UPDATED") recovering = false;
-  window.signedIn = !!session;
+  window.signedIn = !!session && !session.user.is_anonymous;
 });
 if (VITE_ENABLE_PUTER === "true" && auth)
   window.lebsaAI = (prompt, options) =>

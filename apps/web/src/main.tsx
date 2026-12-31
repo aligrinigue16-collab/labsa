@@ -152,11 +152,63 @@ function Login() {
       >
         {creating ? login : register}
       </button>
+      {route() === "checkout" && (
+        <button
+          className="outline"
+          disabled={busy}
+          type="button"
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const { error } = await auth!.signInAnonymously();
+              if (error) throw error;
+            } catch {
+              setMessage(
+                t(
+                  "Guest checkout unavailable",
+                  "Commande invité indisponible",
+                  "طلب الضيف غير متاح",
+                ),
+              );
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {t("Continue as guest", "Continuer en invité", "المتابعة كضيف")}
+        </button>
+      )}
       <EmailLinks />
     </form>
   );
 }
 
+type Cart = { revision: number; items: unknown[] };
+function SavedBag() {
+  const [bag, setBag] = useState<Cart>();
+  useEffect(() => {
+    api<Cart>("cart")
+      .then(setBag)
+      .catch(() => {});
+  }, []);
+  if (!bag?.items.length) return null;
+  return (
+    <button
+      className="outline"
+      onClick={() => {
+        shop().restoreCart(bag.items);
+        location.hash = "checkout";
+      }}
+    >
+      {t(
+        "Replace local bag with saved bag",
+        "Remplacer le panier local par le panier enregistré",
+        "استبدال السلة المحلية بالسلة المحفوظة",
+      )}{" "}
+      · {bag.items.length}
+    </button>
+  );
+}
 type Quote = {
   deliveryFee: number;
   total: number;
@@ -164,6 +216,8 @@ type Quote = {
 };
 function Checkout({ userId }: { userId: string }) {
   const [lines] = useState(() => shop().cart());
+  const [prior, setPrior] = useState(0);
+  const [revision, setRevision] = useState<number>();
   const [quote, setQuote] = useState<Quote>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -171,6 +225,7 @@ function Checkout({ userId }: { userId: string }) {
     lines.map((i) => ({
       designId: i.designId,
       product: i.id,
+      gsm: i.gsm,
       size: i.size,
       qty: i.qty,
     }));
@@ -190,6 +245,33 @@ function Checkout({ userId }: { userId: string }) {
         const saved = await api<Saved>("designs", item.snapshot);
         item.designId = saved.id;
         shop().sync(item.key, saved.id);
+      }
+      const cart = await api<Cart>("cart");
+      setPrior(cart.revision);
+      const matches =
+        cart.items.length === lines.length &&
+        lines.every((i) =>
+          cart.items.some(
+            (raw: any) =>
+              i.qty === raw.qty &&
+              i.size === raw.size &&
+              (i.designId
+                ? i.designId === raw.designId
+                : i.id === raw.product && (!i.gsm || i.gsm === raw.gsm)),
+          ),
+        );
+      if (matches) setRevision(cart.revision);
+      else if (
+        !cart.items.length ||
+        sessionStorage.getItem("lebsa.bag." + userId) === String(cart.revision)
+      ) {
+        const updated = await api<Cart>(
+          "cart",
+          { revision: cart.revision, items: items() },
+          "PUT",
+        );
+        setRevision(updated.revision);
+        sessionStorage.setItem("lebsa.bag." + userId, String(updated.revision));
       }
       setQuote(await api<Quote>("quote", { items: items() }));
       setMessage("");
@@ -225,8 +307,17 @@ function Checkout({ userId }: { userId: string }) {
       const last = JSON.parse(localStorage.getItem(storageKey) || "null");
       const key =
         last?.fingerprint === fingerprint ? last.key : crypto.randomUUID();
-      localStorage.setItem(storageKey, JSON.stringify({ key, fingerprint }));
-      const result = await api<{ id: string }>("orders", { ...payload, key });
+      const cartRevision =
+        last?.fingerprint === fingerprint ? last.cartRevision : revision;
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ key, fingerprint, cartRevision }),
+      );
+      const result = await api<{ id: string }>("orders", {
+        ...payload,
+        key,
+        cartRevision,
+      });
       shop().clear(lines);
       localStorage.removeItem(storageKey);
       location.hash = "account";
@@ -250,6 +341,34 @@ function Checkout({ userId }: { userId: string }) {
         <a href="#shop">{t("Shop drops", "Voir la boutique", "تسوّق")}</a>
       ) : quote ? (
         <form onSubmit={submit}>
+          {!revision && (
+            <button
+              type="button"
+              className="outline"
+              onClick={async () => {
+                try {
+                  const updated = await api<Cart>(
+                    "cart",
+                    { revision: prior, items: items() },
+                    "PUT",
+                  );
+                  setRevision(updated.revision);
+                  sessionStorage.setItem(
+                    "lebsa.bag." + userId,
+                    String(updated.revision),
+                  );
+                } catch (e) {
+                  setMessage((e as Error).message);
+                }
+              }}
+            >
+              {t(
+                "Replace saved bag",
+                "Remplacer le panier enregistré",
+                "استبدال السلة المحفوظة",
+              )}
+            </button>
+          )}
           {quote.lines.map((i, k) => (
             <div key={k} className="pair">
               <span>
@@ -295,7 +414,17 @@ function Checkout({ userId }: { userId: string }) {
             </select>
           </label>
           <label>
-            {t("Street and city", "Rue et ville", "الشارع والمدينة")}
+            {t("City", "Ville", "المدينة")}
+            <input
+              name="city"
+              autoComplete="address-level2"
+              required
+              minLength={2}
+              maxLength={100}
+            />
+          </label>
+          <label>
+            {t("Street", "Rue", "الشارع")}
             <input
               name="street"
               autoComplete="street-address"
@@ -404,7 +533,18 @@ function Dashboard({ page }: { page: string }) {
             </div>
           ) : (
             <>
-              <Profile me={me} run={run} />
+              {me.guest ? (
+                <p>
+                  {t(
+                    "Keep this session to track guest orders.",
+                    "Gardez cette session pour suivre vos commandes invité.",
+                    "احتفظ بالجلسة لمتابعة طلبات الضيف.",
+                  )}
+                </p>
+              ) : (
+                <Profile me={me} run={run} />
+              )}
+              {canDesign(me.role) && <SavedBag />}
               {isAdmin(me.role) && <Ateliers me={me} run={run} />}
               {canDesign(me.role) && (
                 <section className="stack">

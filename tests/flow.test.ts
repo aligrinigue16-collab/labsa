@@ -91,9 +91,11 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
         ? null
         : {
             id: id === "a" ? aId : id === "b" ? bId : id,
+            is_anonymous: id === "guest",
             email: id + "@example.org",
-            email_confirmed_at:
-              id === "unverified" ? null : new Date().toISOString(),
+            email_confirmed_at: ["guest", "unverified"].includes(id)
+              ? null
+              : new Date().toISOString(),
           };
     },
     async put(p, b) {
@@ -318,6 +320,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     address: {
       name: "Test",
       street: "Rue Tunis",
+      city: "Tunis",
       region: "Tunis",
       phone: "22123456",
     },
@@ -660,6 +663,58 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       assert.equal(calls, 4);
       await call("c", "generations", { ...request, key: randomUUID() }, 429);
       services.images = undefined;
+    },
+  );
+  await t.test(
+    "guest carts, owner isolation, atomic COD, stale revision and cancellation",
+    async () => {
+      assert.equal((await call("guest", "me")).guest, true);
+      await call("guest", "generations", undefined, 403);
+      const cart = { items: [{ ...drop, gsm: 400 }], revision: 0 };
+      await call(
+        "guest",
+        "cart",
+        { ...cart, items: payload.items },
+        404,
+        "PUT",
+      );
+      assert.equal((await call("guest", "cart", cart, 200, "PUT")).revision, 1);
+      assert.equal((await call("guest", "cart")).items[0].gsm, 400);
+      assert.equal((await call("other", "cart")).items.length, 0);
+      await call("guest", "cart", cart, 409, "PUT");
+      const items = [{ ...drop, gsm: 400, qty: 2 }];
+      await call("guest", "cart", { items, revision: 1 }, 200, "PUT");
+      const input = {
+        ...payload,
+        items,
+        key: randomUUID(),
+        cartRevision: 2,
+        expectedTotal: 186,
+      };
+      await call("guest", "orders", { ...input, cartRevision: 1 }, 409);
+      await call(
+        "guest",
+        "orders",
+        { ...input, address: { ...input.address, phone: "11111111" } },
+        400,
+      );
+      const [one, two] = await Promise.all([
+        call("guest", "orders", input),
+        call("guest", "orders", input),
+      ]);
+      assert.equal(one.id, two.id);
+      assert.equal((await call("guest", "cart")).items.length, 0);
+      assert.equal((await call("guest", "orders")).length, 1);
+      const path = "orders/" + one.id + "/cancellation";
+      await call("other", path, {}, 404);
+      await call("guest", path, {});
+      assert((await call("guest", "orders"))[0].cancellationRequestedAt);
+      await call("admin", "orders/" + one.id, { status: "CANCELLED" });
+      assert.equal(
+        (await db.payment.findFirstOrThrow({ where: { orderId: one.id } }))
+          .state,
+        "CANCELLED",
+      );
     },
   );
   const usage = await call("admin", "audit");

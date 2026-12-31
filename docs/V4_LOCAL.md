@@ -45,3 +45,9 @@ Only after spending approval, configure the API key on the server and explicitly
 ## Pricing
 
 The loopback seed is the only development fixture for the pricing engine. API processes outside loopback or running with NODE_ENV=production reject development rules. Approve catalogue prices separately before accepting orders. PricingRule.garments must satisfy apps/api/pricing.ts. Use integer millimes, per-square-centimeter rates on the placed layer rectangles, and basis points for margin and discounts. Overlapping rectangles count separately. Quantity and eligible group tiers each use the highest matching discount. Round per unit to a millime after each step. Delivery is charged once per order. A missing rule returns 503 for quotes and final design saves. Drafts remain available.
+
+## Checkout
+
+For guest orders, enable [Supabase anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous) in the isolated project with appropriate abuse protection. A guest has a verified anonymous session and loses access on sign-out. Email accounts still require confirmation. Guests cannot use server AI or staff privileges.
+
+Review order resolves device snapshots and saves a server cart. My account can restore it on another device. A different saved bag requires explicit replacement. The retry key, confirmed total and optional cart revision protect checkout. A new order retains its address and immutable design version references. Cancellation requests are reviewed by an administrator.

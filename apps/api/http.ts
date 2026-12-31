@@ -6,7 +6,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 export interface HttpOptions {
   origins?: string[];
-  requestsPerMinute?:number;
+  requestsPerMinute?: number;
   log?: (record: {
     requestId: string;
     method: string;
