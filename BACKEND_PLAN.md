@@ -12,7 +12,7 @@ The published V3 and the local V4 copy use a canvas editor with two blank photos
 
 1. Separate HTTP policy, configuration and errors. Add readiness, CORS, safe request logs, rate limits and local verification.
 2. Complete the Supabase session lifecycle. Keep authorization server-side, implement profiles and distinguish customers, creators, ateliers, admins and super admins.
-3. Expand the relational model with constraints, indexes, RLS, garment options, accounting in integer millimes, identities for design histories, assets, commerce and creator campaigns. Keep migrations additive and test the upgrade from the original schema.
+3. Expand the relational model with constraints, indexes, RLS, garment options, accounting in decimal TND with integer millime rules, identities for design histories, assets, commerce and creator campaigns. Keep migrations additive and test the upgrade from the original schema.
 4. Link immutable design versions to editable projects. Add autosave, history, duplication, restoration and deletion without breaking orders. Produce five separate print zones and four previews with wearer-relative left and right. Retain the 2D fallback until calibrated 3D assets are available.
 5. Add an opt-in OpenAI generation worker with private originals, reference edits, usage accounting, deduplication and bounded retries. Verify models against official docs before enabling the adapter. Use mocks only in tests.
 6. Replace example quotes with configurable pricing rules and millime arithmetic, including surfaces, quantity tiers, group discounts and margin.

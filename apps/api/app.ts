@@ -13,6 +13,7 @@ import { PrismaClient, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { workshop, jobStage } from "./workshop.ts";
 import { publicCollections, campaigns } from "./campaigns.ts";
+import { administration } from "./administration.ts";
 import { commerce } from "./commerce.ts";
 import {
   isAdmin,
@@ -58,7 +59,10 @@ export function application(
   api.get("/catalogue", async (_req, res) => {
     const r = await rates(db, services.developmentPricing);
     const products = await db.product.findMany({
-      where: { active: true },
+      where: {
+        active: true,
+        approved: services.developmentPricing ? undefined : true,
+      },
       include: { variants: { orderBy: [{ id: "asc" }] } },
     });
     res.json(
@@ -103,6 +107,7 @@ export function application(
   api.use(express.json({ limit: "64kb" }));
   commerce(api, db, services);
   campaigns(api, db, services);
+  administration(api, db);
   api.get("/orders", async (req, res) => {
     const { role, id, atelierMember: m } = actor(res);
     const staff = role === "atelier",
@@ -249,7 +254,12 @@ export function application(
       .parse(req.body);
     await db.$transaction(async (tx) => {
       const member = await tx.user.findFirst({
-        where: { id: memberId, role: "customer" },
+        where: {
+          id: memberId,
+          role: "customer",
+          disabled: false,
+          email: { not: null },
+        },
       });
       check(member, 404);
       await tx.user.update({

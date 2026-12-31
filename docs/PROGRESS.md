@@ -68,3 +68,7 @@ Added private QC uploads, authorized signed downloads, issue notes, canonical st
 ## 2026-12-31 · Creators and group orders
 
 Added creator profiles, owned public collections, limited preview access, time-bounded drops and per-member commitments. The minimum tier freezes the price and commission terms. Activation creates confirmed COD orders and commission rows in one transaction. npm run build passed. npm test passed 16/16 with withdrawal, deadline rejection, threshold activation, privacy and two commissions. These are APIs. Creator publishing screens, settlement and retention operations remain. Next is administration.
+
+## 2026-12-31 · Administration and deployment configuration
+
+Added audited account controls, retail approvals, workshop edits, pricing and order acceptance settings, commission approvals, usage reconciliation and analytics. Kept elevated actions server-side with super_admin checks. Added a V4-only Vercel build and explicit public API origin. npm run build passed. npm test passed 17/17 with role checks, disabled accounts, paused checkout, cost reconciliation, commission gates and reporting. OpenAPI parsed with 43 paths. No external hosting, credentials, migrations or payouts were used. Production still requires live provider verification, confirmed rates and print calibration. New administration capabilities beyond existing order and workshop controls are API-only.

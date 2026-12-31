@@ -88,6 +88,7 @@ export type Line = {
 };
 declare global {
   interface Window {
+    lebsaOrigin?: string;
     storefront: {
       cart(): Line[];
       restoreCart(items: unknown[]): void;
@@ -124,6 +125,14 @@ export const date = (iso: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+const apiOrigin = import.meta.env.VITE_API_ORIGIN || "";
+if (
+  apiOrigin &&
+  (new URL(apiOrigin).origin !== apiOrigin || !apiOrigin.startsWith("https://"))
+)
+  throw Error("Invalid API origin");
+window.lebsaOrigin = apiOrigin;
+window.dispatchEvent(new Event("catalogue-ready"));
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const VITE_ENABLE_PUTER = import.meta.env.VITE_ENABLE_PUTER;
@@ -138,7 +147,7 @@ export async function api<T>(
     throw Error(
       t("Sign in again.", "Reconnectez-vous.", "سجّل الدخول من جديد."),
     );
-  const response = await fetch("/api/" + path, {
+  const response = await fetch(apiOrigin + "/api/" + path, {
     method,
     headers: {
       Authorization: "Bearer " + session.access_token,

@@ -430,3 +430,120 @@ paths:
       summary: Withdraw an unconverted pledge
       responses:
         "200": {description: Withdrawal processed}
+  /admin/customers:
+    get:
+      summary: List up to 100 customers and creators with optional after cursor
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/customers/{id}:
+    parameters: [{in: path, name: id, required: true, schema: {type: string}}]
+    patch:
+      summary: Disable or enable an account or change customer and creator membership
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"disabled":{"type":"boolean"},"role":{"type":"string"}}}
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/products:
+    get:
+      summary: List all products and variants
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/products/{id}:
+    parameters: [{in: path, name: id, required: true, schema: {type: string}}]
+    patch:
+      summary: Approve a catalogue price and activation state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"price":{"type":"number"},"active":{"type":"boolean"}}}
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/ateliers/{id}:
+    parameters: [{in: path, name: id, required: true, schema: {type: string}}]
+    patch:
+      summary: Set atelier name, capacity and TND fee per garment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"name":{"type":"string"},"capacity":{"type":"integer"},"fee":{"type":"number"}}}
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/pricing:
+    get:
+      summary: Read the current pricing rule and development marker
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+    put:
+      summary: Replace garment rates using the schema in apps/api/pricing.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{}}
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/settings:
+    get:
+      summary: Read the ordering switch
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+    put:
+      summary: Pause or resume ordering
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"acceptOrders":{"type":"boolean"}}}
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/commissions:
+    get:
+      summary: Review commissions and associated order states
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/commissions/{id}/approve:
+    parameters: [{in: path, name: id, required: true, schema: {type: string}}]
+    post:
+      summary: Approve one commission after delivery without transferring funds
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/generations:
+    get:
+      summary: Inspect usage counts and job outcome without prompts or storage paths
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/generations/{id}/cost:
+    parameters: [{in: path, name: id, required: true, schema: {type: string}}]
+    patch:
+      summary: Record verified TND millimes on an unreconciled terminal job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"costMillimes":{"type":"integer"}}}
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}
+  /admin/analytics:
+    get:
+      summary: Delivered revenue and job fees, late work, order counts and AI costs
+      responses:
+        "200": {description: Authorized result}
+        default: {$ref: "#/components/responses/Error"}

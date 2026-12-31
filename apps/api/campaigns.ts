@@ -4,7 +4,7 @@ import { z } from "zod";
 import { actor } from "./auth.ts";
 import { check, limit } from "./http.ts";
 import { rates, unit, garmentCost } from "./pricing.ts";
-import { cod } from "./commerce.ts";
+import { cod, checkOrdering } from "./commerce.ts";
 import { checkout, colors, canDesign } from "../../packages/shared/domain.ts";
 import type { Services } from "./app.ts";
 
@@ -15,7 +15,7 @@ function creator(res: express.Response) {
 }
 const published = {
   publishedAt: { not: null },
-  creator: { user: { role: "creator" } },
+  creator: { user: { role: "creator", disabled: false } },
 };
 export function publicCollections(
   api: express.Router,
@@ -116,6 +116,7 @@ export function campaigns(api: express.Router, db: PrismaClient, s: Services) {
         select: {
           id: true,
           amount: true,
+          approvedAt: true,
           createdAt: true,
           item: { select: { qty: true, order: { select: { status: true } } } },
         },
@@ -235,7 +236,9 @@ export function campaigns(api: express.Router, db: PrismaClient, s: Services) {
           include: {
             collection: {
               include: {
-                creator: { select: { user: { select: { role: true } } } },
+                creator: {
+                  select: { user: { select: { role: true, disabled: true } } },
+                },
               },
             },
             design: { include: { project: true } },
@@ -250,13 +253,21 @@ export function campaigns(api: express.Router, db: PrismaClient, s: Services) {
         } = drop;
         const where = { dropId: id, userId };
         if (!input) {
+          check(
+            !(await tx.dropParticipant.findFirst({
+              where: { ...where, orderId: { not: null } },
+            })),
+            409,
+          );
           await tx.dropParticipant.deleteMany({
             where: { ...where, orderId: null },
           });
           return { joined: false };
         }
+        await checkOrdering(tx);
         check(
-          drop.status === "OPEN" &&
+          !drop.collection.creator.user.disabled &&
+            drop.status === "OPEN" &&
             drop.deadline.getTime() > Date.now() &&
             drop.collection.publishedAt &&
             drop.collection.creator.user.role === "creator" &&

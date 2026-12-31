@@ -135,7 +135,7 @@ export async function quote(
         where: {
           productId: String(i.product),
           size: i.size,
-          product: { active: true },
+          product: { active: true, approved: dev ? undefined : true },
           gsm: i.gsm,
         },
         orderBy: [{ id: "asc" }],

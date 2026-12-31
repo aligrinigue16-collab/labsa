@@ -820,6 +820,65 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       await call("other", "files/" + art.printFiles[0].id, undefined, 404);
     },
   );
+  await t.test(
+    "admin gates, commerce pause, disabled users, reconciliation and redacted analytics",
+    async () => {
+      const put = (who: string, path: string, data: unknown, status = 200) =>
+        call(who, "admin/" + path, data, status, "PUT");
+      const patch = (who: string, path: string, data: unknown, status = 200) =>
+        call(who, "admin/" + path, data, status, "PATCH");
+      await call("other", "admin/customers", undefined, 403);
+      await call("admin", "admin/products");
+      await call("admin", "admin/customers");
+      await patch("admin", "customers/other", { role: "creator" }, 403);
+      await patch("admin", "customers/other", { disabled: true });
+      await call("other", "me", undefined, 403);
+      await patch("admin", "customers/other", { disabled: false });
+      await call("other", "me");
+      await call("boss", "me");
+      await db.user.update({
+        where: { id: "boss" },
+        data: { role: "super_admin" },
+      });
+      await patch("boss", "customers/other", { role: "super_admin" }, 400);
+      await patch("boss", "customers/guest", { role: "creator" }, 409);
+      await patch("boss", "customers/other", { role: "creator" });
+      await put("admin", "settings", { acceptOrders: false }, 403);
+      await put("boss", "settings", { acceptOrders: false });
+      await call(
+        "c",
+        "orders",
+        { ...payload, key: randomUUID(), items: [drop], expectedTotal: 97 },
+        503,
+      );
+      await put("boss", "settings", { acceptOrders: true });
+      const r = await call("admin", "admin/pricing");
+      await put("boss", "pricing", { ...r.data, deliveryMillimes: -1 }, 400);
+      await put("boss", "pricing", r.data);
+      await patch("admin", "products/1", { price: 89.001, active: true });
+      assert.equal((await call("c", "quote", { items: [drop] })).total, 97.001);
+      const jobs = await call("admin", "admin/generations");
+      assert(jobs.length && jobs[0].prompt === undefined);
+      const cost = "generations/" + jobs[0].id + "/cost";
+      await patch("admin", cost, { costMillimes: 111 });
+      await patch("admin", cost, { costMillimes: 222 }, 409);
+      const dashboard = await call("admin", "admin/analytics");
+      assert.equal(dashboard.ai._sum.costMillimes, 111);
+      assert.equal(dashboard.delivered._sum.total, 180);
+      const [commission] = await call("admin", "admin/commissions");
+      await call(
+        "admin",
+        "admin/commissions/" + commission.id + "/approve",
+        {},
+        409,
+      );
+      assert(
+        (await call("admin", "audit")).logs.some(
+          (l: any) => l.action === "RECONCILE_AI_COST",
+        ),
+      );
+    },
+  );
   const usage = await call("admin", "audit");
   assert(
     usage.ai.some(

@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  disabled         Boolean           @default(false)
   addresses        Address[]
   projects         DesignProject[]
   draft            DesignDraft?
@@ -45,6 +46,7 @@ model Role {
 }
 
 model Product {
+  approved  Boolean   @default(false)
   kind      Int       @default(0)
   id        String    @id @default(uuid())
   createdAt DateTime  @default(now())
@@ -515,13 +517,14 @@ model DropParticipant {
 }
 
 model Commission {
-  id        String    @id @default(uuid())
-  creatorId String
-  creator   Creator   @relation(fields: [creatorId], references: [userId])
-  itemId    String    @unique
-  item      OrderItem @relation(fields: [itemId], references: [id])
-  amount    Decimal   @db.Decimal(14, 3)
-  createdAt DateTime  @default(now())
+  approvedAt DateTime?
+  id         String    @id @default(uuid())
+  creatorId  String
+  creator    Creator   @relation(fields: [creatorId], references: [userId])
+  itemId     String    @unique
+  item       OrderItem @relation(fields: [itemId], references: [id])
+  amount     Decimal   @db.Decimal(14, 3)
+  createdAt  DateTime  @default(now())
 
   @@index([creatorId])
 }

@@ -36,10 +36,14 @@ export function accounts(
     const user = await db.user.upsert({
       where: { id: identity.id },
       update: {},
-      create: { id: identity.id, email: identity.email },
+      create: { id: identity.id, email: guest ? undefined : identity.email },
       include: { atelierMember: true, profile: true },
     });
-    check(roles.includes(user.role) && (!guest || user.role === "customer"));
+    check(
+      !user.disabled &&
+        roles.includes(user.role) &&
+        (!guest || user.role === "customer"),
+    );
     res.locals.actor = user;
     next();
   });

@@ -1,0 +1,6 @@
+{
+  "framework": "vite",
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "npx --no-install prisma generate && npm run build",
+  "outputDirectory": "apps/web/build-v4"
+}

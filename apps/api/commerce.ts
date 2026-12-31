@@ -23,6 +23,15 @@ export const cod: PaymentAdapter = (amount) => ({
   method: "COD",
   state: "PENDING",
 });
+export async function checkOrdering(tx: Prisma.TransactionClient) {
+  const config = await tx.setting.findUnique({ where: { key: "commerce" } });
+  check(
+    !config ||
+      z.object({ acceptOrders: z.literal(true) }).safeParse(config.value)
+        .success,
+    503,
+  );
+}
 export function commerce(
   api: express.Router,
   db: PrismaClient,
@@ -125,6 +134,7 @@ export function commerce(
         check(existing.requestHash === requestHash, 409);
         return existing;
       }
+      await checkOrdering(tx);
       const { total, deliveryFee, lines } = await quote(
         tx,
         userId,

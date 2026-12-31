@@ -94,10 +94,11 @@ function add(item){
  const same=cart.find(x=>x.key===item.key);
  if(same)same.qty=Math.min(50,same.qty+item.qty);else cart.push(item);save('cart',cart);header();bag()
 }
-fetch('/api/catalogue').then(r=>r.json()).then(products=>{
+function loadCatalogue(){fetch(window.lebsaOrigin+'/api/catalogue').then(r=>r.json()).then(products=>{
  for(const p of products)if(items[p.id])items[p.id].price=p.price;
  if(['home','shop','brand'].includes(route)&&!modal.open)render()
-}).catch(()=>{});
+}).catch(()=>{})}
+if(window.lebsaOrigin!==undefined)loadCatalogue();else window.addEventListener('catalogue-ready',loadCatalogue,{once:true});
 function bag(){
  const body=cart.map((x,k)=>`<div class="cart-item"><img alt="" src="${esc(x.pic)}"><div><b>${esc(x.name)}</b><p>${esc(x.color)} · ${esc(x.size)}</p>${counter(x.qty,k)}</div><div><strong>${money(x.price==null?null:x.qty*x.price)}</strong>${btn('remove:'+k,'Remove item',ico('Trash2',18))}</div></div>`).join('');
  pop('Shopping bag',cart.length?body+`<div class="totals">${tr("Final prices and delivery at checkout.")}</div><button class="primary wide" data-act="review">${tr('Review order')}</button>`:`<p>${tr("Your bag is empty.")}</p><a class="primary" href="#shop">${tr("Shop drops")}</a>`)
