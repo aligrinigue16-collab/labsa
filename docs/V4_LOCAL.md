@@ -20,6 +20,14 @@ Use an existing, approved, isolated LEBSA development project. No infrastructure
 6. Visit My account once as each test user to create application identities. A trusted database operator can bootstrap the first administrator by setting the verified user's role to admin in the application User table. Verify the Supabase UUID first. The app does not accept a role from registration or user metadata.
 7. In the admin account create a workshop with a separate member account UUID, a capacity in simultaneous jobs and a fee per piece in whole TND. Confirm the customer order and assign the workshop with fabric, print method and deadline. The atelier downloads its sheet and PNGs and advances the job. The administrator records shipping and delivery. Refresh My account to see current status.
 
+## LEBSA on Render and Supabase
+
+The root [render.yaml](../render.yaml) describes the LEBSA project, development environment and free lebsa-api web service in Frankfurt. It does not create a second PostgreSQL database. The local file and a remote Blueprint plan do not deploy the app. Keep Blueprint auto-sync disabled and review the plan before approving any deployment. Service auto-deploys are disabled in the file.
+
+Use a dedicated LEBSA Supabase project. Provide the same project's DATABASE_URL, SUPABASE_URL and SUPABASE_SECRET_KEY through Render's private inputs. For an IPv4 connection, use the [Supabase session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) from the project's Connect screen. Keep credentials out of the repository and browser. The frontend uses its own public settings and needs a same-origin /api proxy to the backend. Local Vite already proxies requests to the local API.
+
+Database migration and private bucket setup are separate from service startup. The unauthenticated /healthz endpoint returns HTTP 200 when the Product table is queryable and 503 otherwise. This check does not test Auth or Storage. Verify those separately with a test user and private design download.
+
 ## Limits
 
 The 30 cm print area, 300 DPI warning, 8 TND delivery fee and V3 price formula are initial assumptions. Confirm physical calibration, fonts and print quality with the atelier before manufacturing. The sheet applies one fabric and print method to the entire job. Catalogue items have no source production artwork in the snapshot. Only custom designs produce printable files.

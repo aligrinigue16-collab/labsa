@@ -73,15 +73,6 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       { windowsHide: true, stdio: "ignore" },
     );
   else await pg.start();
-  const client = pg.getPgClient("postgres", "127.0.0.1");
-  await client.connect();
-  try {
-    await client.query(
-      readFileSync("prisma/migrations/202612300001_v4/migration.sql", "utf8"),
-    );
-  } finally {
-    await client.end();
-  }
   const aId = randomUUID(),
     bId = randomUUID();
   const storage = new Map<string, Buffer>();
@@ -116,6 +107,27 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   await new Promise((r) => server.once("listening", r));
   const addr = server.address();
   assert(addr && typeof addr !== "string");
+  const url = "http://127.0.0.1:" + addr.port + "/healthz";
+  const unavailable = await fetch(url);
+  const client = pg.getPgClient("postgres", "127.0.0.1");
+  await client.connect();
+  try {
+    await client.query(
+      readFileSync("prisma/migrations/202612300001_v4/migration.sql", "utf8"),
+    );
+  } finally {
+    await client.end();
+  }
+  await t.test(
+    "Render readiness follows the migrated database without exposing details",
+    async () => {
+      assert.equal(unavailable.status, 503);
+      assert.deepEqual(await unavailable.json(), { ready: false });
+      const ready = await fetch(url);
+      assert.equal(ready.status, 200);
+      assert.deepEqual(await ready.json(), { ready: true });
+    },
+  );
   async function call(who: string, path: string, body?: unknown, status = 200) {
     const response = await fetch(
       "http://127.0.0.1:" + (addr as { port: number }).port + "/api/" + path,

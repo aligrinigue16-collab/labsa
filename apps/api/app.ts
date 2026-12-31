@@ -26,6 +26,16 @@ export function application(db: PrismaClient, services: Services) {
   const app = express(),
     api = express.Router();
   app.disable("x-powered-by");
+  // Check the migrated database without disclosing records or connection errors.
+  app.get("/healthz", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      await db.product.findFirst({ select: { id: true } });
+      res.status(200).json({ ready: true });
+    } catch {
+      res.status(503).json({ ready: false });
+    }
+  });
   app.use("/api", rateLimit({ limit: 180, windowMs: 60000 }), api);
   api.use(async (req, res, next) => {
     res.set("Cache-Control", "no-store");

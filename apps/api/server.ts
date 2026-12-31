@@ -28,4 +28,4 @@ application(new PrismaClient(), {
     if (error) throw error;
     return data.signedUrl;
   },
-}).listen(Number(process.env.PORT || 4000));
+}).listen(Number(process.env.PORT || 4000), "0.0.0.0");
