@@ -48,7 +48,7 @@ export async function browserFlow(
       isMobile: true,
       hasTouch: true,
     });
-    page.setDefaultTimeout(10000);
+    page.setDefaultTimeout(30000);
     page.on("pageerror", (e) => {
       console.error(e.message);
       errors.push(e.message);

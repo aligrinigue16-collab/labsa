@@ -162,6 +162,20 @@ paths:
   /orders/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, description: Select an action returned by GET /orders}
+                note: {type: string, maxLength: 500}
+                atelierId: {type: string, format: uuid}
+                fabric: {type: string}
+                method: {type: string}
+                deadline: {type: string, format: date-time}
       summary: Apply a permitted admin or assigned atelier transition
       responses:
         "200": { description: Transition recorded }
@@ -169,12 +183,24 @@ paths:
   /files/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
-      summary: Issue a short-lived link for a permitted print file
+      summary: Issue a 60-second link for a permitted print file, original or preview
       responses:
         "200": { description: Signed download URL }
         default: { $ref: "#/components/responses/Error" }
   /ateliers:
     post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberId,name,fee,capacity]
+              properties:
+                memberId: {type: string, format: uuid}
+                name: {type: string}
+                fee: {type: number, multipleOf: 0.001}
+                capacity: {type: integer, minimum: 1}
       summary: Create a workshop and promote an existing customer by account ID
       responses:
         "200": { description: Workshop created }
@@ -547,3 +573,24 @@ paths:
       responses:
         "200": {description: Authorized result}
         default: {$ref: "#/components/responses/Error"}
+  /usage:
+    post:
+      summary: Start a client-reported legacy Puter usage entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [model], properties: {model: {enum: [gpt-image-2.6-flare,gpt-image-2.6-sunburst]}}}
+      responses:
+        "200": {description: Unverified usage entry}
+  /usage/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    patch:
+      summary: Update an owned legacy entry without recording a cost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [state], properties: {state: {enum: [completed,failed]}}}
+      responses:
+        "200": {description: Updated count}

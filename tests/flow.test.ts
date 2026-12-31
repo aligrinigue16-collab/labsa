@@ -128,6 +128,44 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   const client = pg.getPgClient("postgres", "127.0.0.1");
   await client.connect();
   try {
+    await t.test(
+      "Prisma CLI deploys from scratch and agrees with the declared schema",
+      async () => {
+        await client.query("CREATE DATABASE lebsa_clean");
+        const options = {
+          env: {
+            ...process.env,
+            DATABASE_URL:
+              "postgresql://postgres:" +
+              password +
+              "@127.0.0.1:" +
+              port +
+              "/lebsa_clean",
+          },
+          windowsHide: true,
+          encoding: "utf8" as const,
+          timeout: 60000,
+        };
+        function cli(...args: string[]) {
+          return execFileSync(
+            process.execPath,
+            ["node_modules/prisma/build/index.js", ...args],
+            options,
+          );
+        }
+        cli("migrate", "deploy");
+        const diff = cli(
+          "migrate",
+          "diff",
+          "--from-schema-datasource",
+          "prisma/schema.prisma",
+          "--to-schema-datamodel",
+          "prisma/schema.prisma",
+          "--script",
+        );
+        assert.doesNotMatch(diff, /CREATE |DROP |ALTER /);
+      },
+    );
     for (const name of readdirSync("prisma/migrations")
       .filter((n) => /^\d/.test(n))
       .sort()) {

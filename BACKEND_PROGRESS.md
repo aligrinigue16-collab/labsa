@@ -41,3 +41,9 @@ Added creator profiles, owned public collections, limited preview access, time-b
 ## 2026-12-31 · Administration and deployment configuration
 
 Added audited account controls, retail approvals, workshop edits, pricing and order acceptance settings, commission approvals, usage reconciliation and analytics. Kept elevated actions server-side with super_admin checks. Added a V4-only Vercel build and explicit public API origin. npm run build passed. npm test passed 17/17 with role checks, disabled accounts, paused checkout, cost reconciliation, commission gates and reporting. OpenAPI parsed with 43 paths. No external hosting, credentials, migrations or payouts were used. Production still requires live provider verification, confirmed rates and print calibration. New administration capabilities beyond existing order and workshop controls are API-only.
+
+## 2026-12-31 · Local verification and dependency fixes
+
+Scoped npm overrides update @prisma/config's deepmerge-ts to 8.0.3 and effect to 3.22.6. npm audit reports zero known findings. Prisma generation passed. Added a second disposable loopback database for Prisma CLI deployment and a diff against the declared schema. No drift detected. npm run build passed including TypeScript. npm test passed 18/18 after a slow Chrome run timed out and the test timeout was increased from 10 to 30 seconds. The repeat browser flow took 13.3 seconds in total. OpenAPI parses with 45 paths and 55 resolved internal references. V3 dist has no changes.
+
+Run npm ci, npx prisma generate, npm run build and npm test for isolated verification. For the app see docs/V4_LOCAL.md, then npm run api and npm run dev in separate terminals. No push, deployment, hosted database change or paid call. Full 360° assets, real supplier dimensions, commercial approvals, hosted auth and storage tests, provider access, expired campaign data retention and creator and advanced admin screens remain outside this verified local backend.
