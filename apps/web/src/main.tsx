@@ -46,9 +46,9 @@ function Tools() {
     <div className="wrap tools">
       <span>
         {t(
-          "Delivery across Tunisia · 8 TND",
-          "Livraison en Tunisie · 8 TND",
-          "التوصيل في تونس · 8 د.ت",
+          "Delivery across Tunisia",
+          "Livraison en Tunisie",
+          "التوصيل في تونس",
         )}
       </span>
       <a href="#account">{account}</a>
@@ -158,6 +158,7 @@ function Login() {
 }
 
 type Quote = {
+  deliveryFee: number;
   total: number;
   lines: { description: string; price: number; qty: number }[];
 };
@@ -254,12 +255,12 @@ function Checkout({ userId }: { userId: string }) {
               <span>
                 {i.qty} × {i.description}
               </span>
-              <b>{i.qty * i.price} TND</b>
+              <b>{Number((i.qty * i.price).toFixed(3))} TND</b>
             </div>
           ))}
           <div className="pair">
             <span>{t("Delivery", "Livraison", "التوصيل")}</span>
-            <b>8 TND</b>
+            <b>{quote.deliveryFee} TND</b>
           </div>
           <h3>Total · {quote.total} TND</h3>
           <label>

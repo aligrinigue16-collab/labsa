@@ -250,3 +250,10 @@ paths:
       responses:
         "200": {description: PNG data URI in src}
         "404": {description: Unavailable}
+  /catalogue:
+    get:
+      security: []
+      summary: Active products with available colors, weights, sizes and default unit price
+      responses:
+        "200": {description: Active products}
+        "503": {description: No approved pricing configuration}

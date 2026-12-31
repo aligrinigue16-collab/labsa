@@ -55,6 +55,7 @@ export type Order = {
   actions: string[];
   events: { status: string; at: string; note?: string }[];
   total?: number;
+  deliveryFee?: number;
   address?: { name: string; phone: string; region: string; street: string };
   job?: {
     atelierId: string;

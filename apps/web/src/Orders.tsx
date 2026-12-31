@@ -258,11 +258,11 @@ export function Orders({
                   </p>
                   <p>
                     {t("Fee", "Tarif", "الأجرة")} · {job.fee} TND{" "}
-                    {o.total != null && (
+                    {o.total != null && o.deliveryFee != null && (
                       <>
                         {" "}
                         / {t("Margin", "Marge", "الهامش")} ·{" "}
-                        {margin(o.total, job.fee)} TND
+                        {margin(o.total, job.fee, o.deliveryFee)} TND
                       </>
                     )}
                   </p>

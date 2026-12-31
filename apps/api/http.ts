@@ -6,6 +6,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 export interface HttpOptions {
   origins?: string[];
+  requestsPerMinute?:number;
   log?: (record: {
     requestId: string;
     method: string;
@@ -65,7 +66,7 @@ export function configureHttp(
     }),
   );
   app.get("/healthz", ready);
-  app.use("/api", limit(180));
+  app.use("/api", limit(options.requestsPerMinute ?? 180));
   app.get("/api/health", ready);
 }
 const messages: Record<number, string> = {

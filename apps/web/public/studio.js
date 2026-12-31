@@ -42,7 +42,7 @@ function openStudio(){
  <label>${tr('Artwork')}</label><button class="ai-entry" data-act="art"><span>${ico("Sparkles",19)} ${tr('AI artwork')}</span><span class="minis" aria-hidden="true">${[0,1,2,3].map(i=>'<img src="img/print'+i+'.webp" alt="">').join("")}</span></button><div class="row"><button data-act="text" class="outline">${ico('Type',18)}${tr('Add text')}</button><button data-act="upload" class="outline">${ico('ImagePlus',18)}${tr('Upload image')}</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
  <div id="editor"></div><label>${tr('Size')}</label>${sizeButtons(design.size)}
  <div class="line"><b>${tr('Estimated price')}</b><b class="price"></b></div>
- <button class="primary wide" data-act="custom">${ico('ShoppingBag',18)}${tr("Add to bag")}</button><small>${tr('Preview pricing includes both sides. Delivery adds 8 TND per bag.')}</small></section></div></div>`;
+ <button class="primary wide" data-act="custom">${ico('ShoppingBag',18)}${tr("Add to bag")}</button><small>${tr('Final prices and delivery at checkout.')}</small></section></div></div>`;
  updateStudio();bindCanvas();
  $('#file').onchange=upload;
  document.fonts.ready.then(paint);
@@ -83,11 +83,7 @@ function updateStudio(){
  }
  paint()
 }
-function price(){
- let v=design.kind?75:49;
- for(const a of design.layers.flat())if(a.src||a.text.trim())v+=Math.max(1,Math.round(a.scale*a.scale*(a.src ? .008 : .004)));
- return v
-}
+
 function garment(index,shade){
  const key=index*10+shade;
  if(blanks[key])return blanks[key];
@@ -153,7 +149,7 @@ function draw(c,side,editing=false){
 }
 function paint(){
  if(!$('#mock'))return;
- draw($('#mock').getContext('2d'),design.side,true);$('.price').textContent=money(price());
+ draw($('#mock').getContext('2d'),design.side,true);$('.price').textContent=tr('At checkout');
  if(design.side<2)garment(design.kind*2+1-design.side,design.shade)
 }
 function bindCanvas(){
@@ -233,7 +229,7 @@ function studioAction(a,k){
  case 'export':{const pic=preview(true);if(!pic)return;const link=document.createElement('a');link.download='LEBSA-design.png';link.href=pic.toDataURL();link.click();return}
  case 'custom':{
  const pic=preview(false);if(!pic)return;
- add({snapshot:{...structuredClone(design),projectId:undefined,baseVersion:undefined},key:'custom-'+Date.now(),name:'Custom '+(design.kind?'hoodie':'T-shirt'),price:price(),size:design.size,color:fabrics[design.shade],pic:pic.toDataURL('image/webp',.86),qty:1});return}
+ add({snapshot:{...structuredClone(design),projectId:undefined,baseVersion:undefined},key:'custom-'+Date.now(),name:'Custom '+(design.kind?'hoodie':'T-shirt'),price:null,size:design.size,color:fabrics[design.shade],pic:pic.toDataURL('image/webp',.86),qty:1});return}
  default:return
  }
  updateStudio()

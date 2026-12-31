@@ -52,3 +52,7 @@ Added revision-checked cloud autosave, history, duplication, restore and archive
 ## 2026-12-31 · Server image generation
 
 Integrated the official OpenAI SDK behind ENABLE_OPENAI=false. Added private reference edits, transparent PNGs, owner history, regeneration, Studio insertion, provider token counts and a rolling quota. The API process claims jobs atomically and retries only rate-limit rejections. npm run build passed. npm test passed 12/12 with a mock, including concurrent workers, mismatched replays, tenant boundaries and terminal timeout. No credits spent. See docs/V4_LOCAL.md for model selection and operation. Actual model access and TND cost reconciliation remain unverified. Next is configurable pricing.
+
+## 2026-12-31 · Pricing and snapshots
+
+Configurable millime rules now price the saved placements, garment weight, method, layers, zones, discounts, margin and delivery. Quotes reprice immutable versions, and orders retain delivery separately. Removed V4 hardcoded storefront prices. Missing or development-only rules fail closed outside local development. npm run build and npm test passed 13/13. The multi-user test fixture needed an isolated higher request quota. Production policy remains unchanged. No confirmed commercial rates are available. Group tiers await campaign eligibility. Next are carts, guest checkout and cancellations.

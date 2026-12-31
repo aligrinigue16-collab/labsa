@@ -80,6 +80,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   const storage = new Map<string, Buffer>();
   let failBack = false;
   const services: Services = {
+    developmentPricing: true,
     async get(p) {
       const bytes = storage.get(p);
       assert(bytes);
@@ -112,7 +113,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
       return "/test-print/" + p;
     },
   };
-  const app = application(db, services);
+  const app = application(db, services, { requestsPerMinute: 1000 });
   const server = app.listen(0, "127.0.0.1");
   t.after(() => {
     server.close();
@@ -182,8 +183,12 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     );
     return data;
   }
+  await call("c", "quote", { items: [{ product: 0, size: "S", qty: 1 }] }, 503);
   await seedDevelopment(db);
   await seedDevelopment(db);
+  services.developmentPricing = false;
+  await call("c", "quote", { items: [{ product: 0, size: "S", qty: 1 }] }, 503);
+  services.developmentPricing = true;
   assert.equal(await db.variant.count(), 96);
   assert.equal(await db.printArea.count(), 5);
   await call("invalid", "me", undefined, 401);
@@ -396,7 +401,7 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
   const [job] = await call("a", "orders");
   assert.equal(job.total, undefined);
   assert.equal(job.address, undefined);
-  assert.equal(margin(order.total, job.job.fee), 122);
+  assert.equal(margin(order.total, job.job.fee, 8), 122);
   assert.deepEqual(await call("b", "orders"), []);
   for (const f of [
     ...job.items[0].files,

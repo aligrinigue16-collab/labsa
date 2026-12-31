@@ -1,3 +1,4 @@
+import { quote, rates, unit } from "./pricing.ts";
 import { generations, type ImageProvider } from "./generation.ts";
 import express from "express";
 import {
@@ -15,7 +16,6 @@ import {
   isAdmin,
   canDesign,
   actions,
-  colors,
   zones,
   basket,
   checkout,
@@ -23,6 +23,7 @@ import {
 } from "../../packages/shared/domain.ts";
 import { files, views, sources, designRoutes, library } from "./designs.ts";
 export interface Services extends AuthService {
+  developmentPricing?: boolean;
   images?: ImageProvider;
   get(path: string): Promise<Buffer>;
   put(path: string, data: Buffer, mime?: string): Promise<void>;
@@ -54,6 +55,34 @@ export function application(
     }
   });
   app.use("/api", api);
+  api.get("/catalogue", async (_req, res) => {
+    const r = await rates(db, services.developmentPricing);
+    const products = await db.product.findMany({
+      where: { active: true },
+      include: { variants: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
+    });
+    res.json(
+      products
+        .filter((p) => p.variants.length)
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          kind: p.kind,
+          price: unit(
+            r,
+            p.price.mul(1000).toNumber() +
+              r.fabricMillimes[
+                String(p.variants[0].gsm) as keyof typeof r.fabricMillimes
+              ],
+          ),
+          variants: p.variants.map((v) => ({
+            gsm: v.gsm,
+            color: v.color,
+            size: v.size,
+          })),
+        })),
+    );
+  });
   accounts(api, db, services);
   designRoutes(api, db, services);
   generations(api, db, services);
@@ -69,57 +98,17 @@ export function application(
     });
   });
   api.use(express.json({ limit: "64kb" }));
-  async function quote(userId: string, items: z.infer<typeof basket>["items"]) {
-    const lines = await Promise.all(
-      items.map(async (i) => {
-        if (i.designId) {
-          const d = await db.design.findFirst({
-            where: { id: i.designId, userId, project: { deletedAt: null } },
-          });
-          check(d, 404);
-          check(i.size === d.size, 409);
-          return {
-            designId: d.id,
-            description: [
-              d.kind ? "Hoodie" : "T-shirt",
-              colors[d.shade],
-              d.gsm + " gsm",
-              d.method,
-              d.size,
-            ].join(" · "),
-            price: d.price,
-            qty: i.qty,
-          };
-        }
-        const v = await db.variant.findFirst({
-          where: {
-            productId: String(i.product),
-            size: i.size,
-            product: { active: true },
-            gsm: i.gsm,
-          },
-          orderBy: { createdAt: "asc" },
-          include: { product: true },
-        });
-        check(v, 404);
-        return {
-          variantId: v.id,
-          description: [v.product.name, v.color, v.size].join(" · "),
-          price: v.product.price,
-          qty: i.qty,
-        };
-      }),
-    );
-    const total = lines.reduce(
-      (n, l) => n.add(l.price.mul(l.qty)),
-      new Prisma.Decimal(8),
-    );
-    return { total, lines };
-  }
   api.post("/quote", async (req, res) => {
     const { id, role } = actor(res);
     check(canDesign(role));
-    res.json(await quote(id, basket.parse(req.body).items));
+    res.json(
+      await quote(
+        db,
+        id,
+        basket.parse(req.body).items,
+        services.developmentPricing,
+      ),
+    );
   });
   api.post("/orders", async (req, res) => {
     const { id: userId, role } = actor(res);
@@ -135,7 +124,12 @@ export function application(
       check(existing.requestHash === requestHash, 409);
       return res.json({ id: existing.id, total: existing.total });
     }
-    const { total, lines } = await quote(userId, items);
+    const { total, lines, deliveryFee } = await quote(
+      db,
+      userId,
+      items,
+      services.developmentPricing,
+    );
     check(total.equals(expectedTotal), 409);
     const result = await db.order
       .upsert({
@@ -147,6 +141,7 @@ export function application(
           address,
           userId,
           total,
+          deliveryFee,
           payments: { create: { amount: total } },
           orderItems: { create: lines },
           productionEvents: { create: { userId, status: "PENDING" } },
@@ -200,7 +195,11 @@ export function application(
           at: e.createdAt,
           note: boss ? e.note : undefined,
         })),
-        ...(!staff && { total: o.total, address: o.address }),
+        ...(!staff && {
+          total: o.total,
+          deliveryFee: o.deliveryFee,
+          address: o.address,
+        }),
         ...((staff || boss) && { job: o.productionJob }),
         items: o.orderItems.map((i) => ({
           description: i.description,

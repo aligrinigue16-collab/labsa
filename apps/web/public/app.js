@@ -5,13 +5,13 @@ const btn=(a,label,inner,cls='icon')=>`<button class="${cls}" data-act="${a}" ar
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const brands=[['Ailes Studio','Tunis','Bold graphics drawn from Tunisian wildlife.'],['Harf','La Marsa','Arabic lettering on everyday essentials.'],['Rivage','Sousse','Postcards from the coast, printed on cotton.'],['Minuit','Tunis','Late nights, chrome details and vintage sportswear.']];
 const items=[
- ['Falcon Oversized Tee',0,59,'Washed black','Back print'],['Tounes Hoodie',1,89,'Natural cream','Front print'],['Sahel Oversized Tee',2,55,'White','Back print'],['Chrome Wings Tee',3,59,'Black','Front print'],
- ['Tunis 1998 Hoodie',3,95,'Forest green','Front print'],['Tigra Oversized Tee',0,65,'Cocoa','Front print'],['Medina Hoodie',1,85,'Washed black','Front print'],['Cap Bon Tee',2,55,'Cobalt','Front print']
-].map(([name,b,price,color,print],id)=>({id,name,b,price,color,print,brand:brands[b][0],pic:'img/item'+id+'.webp',type:name.includes('Hoodie')?'Hoodies':'T-shirts'}));
+ ['Falcon Oversized Tee',0,'Washed black','Back print'],['Tounes Hoodie',1,'Natural cream','Front print'],['Sahel Oversized Tee',2,'White','Back print'],['Chrome Wings Tee',3,'Black','Front print'],
+ ['Tunis 1998 Hoodie',3,'Forest green','Front print'],['Tigra Oversized Tee',0,'Cocoa','Front print'],['Medina Hoodie',1,'Washed black','Front print'],['Cap Bon Tee',2,'Cobalt','Front print']
+].map(([name,b,color,print],id)=>({id,name,b,price:null,color,print,brand:brands[b][0],pic:'img/item'+id+'.webp',type:name.includes('Hoodie')?'Hoodies':'T-shirts'}));
 const sizes=['XS','S','M','L','XL','XXL'];
 const logo=`<a class="logo" href="#home" aria-label="LEBSA home"><img src="mark.svg" alt=""><b>LEBSA</b></a>`;
 const routes=[['home','Home'],['shop','Shop'],['studio','Design Studio'],['creators','Creators']].map(([id,label])=>[id,tr(label)]);
-const money=n=>Number(n.toFixed(3))+' TND';
+const money=n=>Number.isFinite(n)?Number(n.toFixed(3))+' TND':'—';
 const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('lebsa.'+key))??def}catch{return def}};
 function save(key,value){try{localStorage.setItem('lebsa.'+key,JSON.stringify(value));return true}catch{toast('Device storage full or unavailable. Changes will last this session.');return false}}
 let route,creator,category='All',order='featured',slide=0,selectedSize='',qty=1,likes=read('likes',[]),cart=read('cart',[]),timer;
@@ -88,16 +88,19 @@ function detail(i){
  <section><a href="#brand/${i.b}">${i.brand}</a><h3>${money(i.price)}</h3><p>${i.color} · ${i.print}<br>Relaxed fit, dropped shoulders.</p>
  <b>${tr('Size')}</b>${sizeButtons('')}<div class="line"><b>${tr('Quantity')}</b>${counter(1,'item')}</div>
  <button class="primary wide" data-act="add:${i.id}">${ico('ShoppingBag',19)}${tr('Add to bag')}</button>
- <p class="row">${ico('Truck',19)}${tr("Delivery in Tunisia")} · 8 TND</p></section></div>`,'product')
+ <p class="row">${ico('Truck',19)}${tr("Delivery in Tunisia")}</p></section></div>`,'product')
 }
 function add(item){
  const same=cart.find(x=>x.key===item.key);
  if(same)same.qty=Math.min(50,same.qty+item.qty);else cart.push(item);save('cart',cart);header();bag()
 }
-function total(){return cart.reduce((n,i)=>n+i.price*i.qty,0)}
+fetch('/api/catalogue').then(r=>r.json()).then(products=>{
+ for(const p of products)if(items[p.id])items[p.id].price=p.price;
+ if(['home','shop','brand'].includes(route)&&!modal.open)render()
+}).catch(()=>{});
 function bag(){
- const body=cart.map((x,k)=>`<div class="cart-item"><img alt="" src="${esc(x.pic)}"><div><b>${esc(x.name)}</b><p>${esc(x.color)} · ${esc(x.size)}</p>${counter(x.qty,k)}</div><div><strong>${money(x.qty*x.price)}</strong>${btn('remove:'+k,'Remove item',ico('Trash2',18))}</div></div>`).join('');
- pop('Shopping bag',cart.length?body+`<div class="totals"><div>${tr("Subtotal")} <b>${money(total())}</b></div><div>${tr("Delivery in Tunisia")} <b>8 TND</b></div><div>${tr("Total")} <strong>${money(total()+8)}</strong></div></div><button class="primary wide" data-act="review">${tr('Review order')}</button>`:`<p>${tr("Your bag is empty.")}</p><a class="primary" href="#shop">${tr("Shop drops")}</a>`)
+ const body=cart.map((x,k)=>`<div class="cart-item"><img alt="" src="${esc(x.pic)}"><div><b>${esc(x.name)}</b><p>${esc(x.color)} · ${esc(x.size)}</p>${counter(x.qty,k)}</div><div><strong>${money(x.price==null?null:x.qty*x.price)}</strong>${btn('remove:'+k,'Remove item',ico('Trash2',18))}</div></div>`).join('');
+ pop('Shopping bag',cart.length?body+`<div class="totals">${tr("Final prices and delivery at checkout.")}</div><button class="primary wide" data-act="review">${tr('Review order')}</button>`:`<p>${tr("Your bag is empty.")}</p><a class="primary" href="#shop">${tr("Shop drops")}</a>`)
 }
 function wishlist(){pop('Wishlist',likes.length?'<div class="grid">'+cards(items.filter(i=>likes.includes(i.id)))+'</div>':'<p>Tap a heart to save a drop here.</p><a href="#shop" class="primary">Explore drops</a>','collection')}
 function search(){

@@ -54,10 +54,8 @@ const messages = {
   "Save draft": ["Brouillon", "حفظ المسودة"],
   Download: ["Télécharger", "تنزيل"],
   "Estimated price": ["Prix estimé", "السعر التقديري"],
-  "Preview pricing includes both sides. Delivery adds 8 TND per bag.": [
-    "Prix estimé pour les deux faces. Livraison 8 TND par panier.",
-    "السعر يشمل الوجهين. التوصيل 8 د.ت للسلة.",
-  ],
+  "At checkout": ["À la caisse", "عند الدفع"],
+  "Final prices and delivery at checkout.": ["Prix définitifs et livraison à la caisse.", "السعر النهائي والتوصيل عند الدفع."],
   "Add to bag": ["Ajouter au panier", "أضف للسلة"],
   "Shopping bag": ["Panier", "السلة"],
   "Review order": ["Vérifier la commande", "مراجعة الطلب"],

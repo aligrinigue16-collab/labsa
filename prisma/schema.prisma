@@ -153,6 +153,7 @@ model CartItem {
 
 model Order {
   payments                Payment[]
+  deliveryFee             Decimal?          @db.Decimal(14, 3)
   cancellationRequestedAt DateTime?
   id                      String            @id @default(uuid())
   createdAt               DateTime          @default(now())

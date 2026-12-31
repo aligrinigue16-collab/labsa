@@ -11,6 +11,11 @@ const cloud = createClient(config.SUPABASE_URL, config.SUPABASE_SECRET_KEY, {
 const bucket = cloud.storage.from("lebsa-print");
 const db = new PrismaClient();
 const services: Services = {
+  developmentPricing:
+    process.env.NODE_ENV !== "production" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(
+      new URL(config.DATABASE_URL).hostname,
+    ),
   images:
     config.ENABLE_OPENAI === "true"
       ? openAI(

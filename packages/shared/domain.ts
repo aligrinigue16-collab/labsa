@@ -59,19 +59,6 @@ export const garment = z
   .refine((d) => (d.kind ? [320, 400] : [180, 240]).includes(d.gsm));
 export const design = garment.refine((d) => d.layers.flat().length > 0);
 export type Design = z.infer<typeof design>;
-export function price(d: Design) {
-  return (
-    (d.kind ? 75 : 49) +
-    d.layers
-      .flat()
-      .reduce(
-        (n, a) =>
-          n +
-          Math.max(1, Math.round(a.scale ** 2 * ("src" in a ? 0.008 : 0.004))),
-        0,
-      )
-  );
-}
 export const basket = z.object({
   items: z
     .array(
@@ -139,8 +126,11 @@ export function actions(role: string, status: string): string[] {
     ...(i === 2 ? ["REJECTED"] : i === 7 ? ["REWORK", "ISSUE"] : ["ISSUE"]),
   ];
 }
-export const margin = (total: number, fee: number) =>
-  (Math.round(total * 1000) - 8000 - Math.round(fee * 1000)) / 1000;
+export const margin = (total: number, fee: number, delivery: number) =>
+  (Math.round(total * 1000) -
+    Math.round(delivery * 1000) -
+    Math.round(fee * 1000)) /
+  1000;
 export const models = [
   "gpt-image-2.6-flare",
   "gpt-image-2.6-sunburst",

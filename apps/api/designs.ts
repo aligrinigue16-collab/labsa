@@ -1,3 +1,4 @@
+import { garmentCost, unit, rates } from "./pricing.ts";
 import express from "express";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
@@ -7,7 +8,6 @@ import {
   canDesign,
   design,
   garment,
-  price,
   zones,
   type Design,
 } from "../../packages/shared/domain.ts";
@@ -106,6 +106,7 @@ export function designRoutes(
       check(project, 404);
       check(project.currentVersion === baseVersion, 409);
     }
+    const r = await rates(db, storage.developmentPricing);
     await validateLayers(d);
     const id = randomUUID(),
       prefix = userId + "/" + id + "/";
@@ -181,7 +182,7 @@ export function designRoutes(
             size: d.size,
             method: d.method,
             gsm: d.gsm,
-            price: price(d),
+            price: unit(r, garmentCost(r, d, layers, prints)),
             designLayers: { create: layers },
             printFiles: { create: prints },
             previews: { create: previewsData },
