@@ -115,6 +115,17 @@ export async function browserFlow(
     await customer.locator("[name=email]").count(),
     await customer.locator("body").innerText(),
   );
+  await customer.locator("[name=email]").fill("test@example.org");
+  for (const [button, endpoint] of [
+    ["Forgot password?", "/recover"],
+    ["Resend verification", "/resend"],
+  ]) {
+    const [response] = await Promise.all([
+      customer.waitForResponse((r) => r.url().includes(endpoint)),
+      customer.getByRole("button", { name: button, exact: true }).click(),
+    ]);
+    assert.equal(response.status(), 200);
+  }
   await login(customer);
   await customer.locator(".portal h2").first().waitFor();
   await customer.locator('.portal a[href="#studio"]').first().click();

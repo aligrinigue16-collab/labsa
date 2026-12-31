@@ -83,6 +83,17 @@ export const checkout = basket.extend({
     street: z.string().trim().min(5).max(250),
   }),
 });
+export const roles: readonly string[] = [
+  "customer",
+  "creator",
+  "atelier",
+  "admin",
+  "super_admin",
+];
+export const isAdmin = (role: string) =>
+  role === "admin" || role === "super_admin";
+export const canDesign = (role: string) =>
+  role === "customer" || role === "creator";
 export const steps = [
   "PENDING",
   "CONFIRMED",
@@ -98,7 +109,7 @@ export const steps = [
 ];
 export function actions(role: string, status: string): string[] {
   const i = steps.indexOf(status);
-  if (role === "admin") {
+  if (isAdmin(role)) {
     if (status === "DELIVERED") return ["RETURNED"];
     if (status === "REJECTED") return ["CONFIRMED", "CANCELLED"];
     if (i < 0 || i === 9) return i === 9 ? ["DELIVERED"] : [];

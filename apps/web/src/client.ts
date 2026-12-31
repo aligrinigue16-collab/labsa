@@ -26,7 +26,8 @@ export type Saved = Omit<Design, "layers"> & {
 };
 export type Me = {
   id: string;
-  role: "customer" | "admin" | "atelier";
+  role: "customer" | "admin" | "atelier" | "creator" | "super_admin";
+  profile: { name: string } | null;
   designs: Saved[];
   ateliers: { id: string; name: string; capacity: number; fee: number }[];
 };
@@ -186,7 +187,13 @@ export async function generate(
     );
   }
 }
-auth?.onAuthStateChange((_, session) => {
+export let recovering = false;
+auth?.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    recovering = true;
+    location.hash = "account";
+  }
+  if (event === "SIGNED_OUT" || event === "USER_UPDATED") recovering = false;
   window.signedIn = !!session;
 });
 if (VITE_ENABLE_PUTER === "true" && auth)

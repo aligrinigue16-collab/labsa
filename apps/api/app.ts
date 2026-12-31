@@ -6,10 +6,13 @@ import {
   errors,
   type HttpOptions,
 } from "./http.ts";
-import { PrismaClient, Prisma } from "@prisma/client";
+import { actor, admin, accounts, type AuthService } from "./auth.ts";
+import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { randomUUID, createHash } from "node:crypto";
 import {
+  isAdmin,
+  canDesign,
   actions,
   colors,
   price,
@@ -19,8 +22,7 @@ import {
   models,
 } from "../../packages/shared/domain.ts";
 import { render } from "./print.ts";
-export interface Services {
-  authenticate(token: string): Promise<{ id: string; email?: string } | null>;
+export interface Services extends AuthService {
   put(path: string, data: Buffer): Promise<void>;
   remove(paths: string[]): Promise<void>;
   sign(path: string, filename: string): Promise<string>;
@@ -42,49 +44,30 @@ export function application(
     }
   });
   app.use("/api", api);
-  api.use(async (req, res, next) => {
-    res.set("Cache-Control", "no-store");
-    const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-    check(token, 401);
-    const identity = await services.authenticate(token);
-    check(identity, 401);
-    res.locals.actor = await db.user.upsert({
-      where: { id: identity.id },
-      update: {},
-      create: { id: identity.id, email: identity.email },
-      include: { atelierMember: true },
-    });
-    next();
-  });
-  type Actor = Prisma.UserGetPayload<{ include: { atelierMember: true } }>;
-  const actor = (res: express.Response): Actor => res.locals.actor;
-  const admin = (res: express.Response) => {
-    check(actor(res).role === "admin");
-    return actor(res).id;
-  };
+  accounts(api, db, services);
   const files = { select: { id: true, side: true, spec: true } };
   api.get("/me", async (req, res) => {
     const { id, role } = actor(res);
     res.json({
       id,
       role,
-      designs:
-        role === "customer"
-          ? await db.design.findMany({
-              where: { userId: id },
-              orderBy: { createdAt: "desc" },
-              select: {
-                id: true,
-                createdAt: true,
-                shade: true,
-                size: true,
-                kind: true,
-                price: true,
-                printFiles: files,
-              },
-            })
-          : [],
-      ateliers: role === "admin" ? await db.atelier.findMany() : [],
+      profile: actor(res).profile ? { name: actor(res).profile!.name } : null,
+      designs: canDesign(role)
+        ? await db.design.findMany({
+            where: { userId: id },
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              createdAt: true,
+              shade: true,
+              size: true,
+              kind: true,
+              price: true,
+              printFiles: files,
+            },
+          })
+        : [],
+      ateliers: isAdmin(role) ? await db.atelier.findMany() : [],
     });
   });
   api.post(
@@ -92,7 +75,7 @@ export function application(
     limit(12),
     express.json({ limit: "16mb" }),
     async (req, res) => {
-      check(actor(res).role === "customer");
+      check(canDesign(actor(res).role));
       const userId = actor(res).id,
         d = design.parse(req.body),
         id = randomUUID();
@@ -206,12 +189,12 @@ export function application(
   }
   api.post("/quote", async (req, res) => {
     const { id, role } = actor(res);
-    check(role === "customer");
+    check(canDesign(role));
     res.json(await quote(id, basket.parse(req.body).items));
   });
   api.post("/orders", async (req, res) => {
     const { id: userId, role } = actor(res);
-    check(role === "customer");
+    check(canDesign(role));
     const input = checkout.parse(req.body);
     const { address, key, items, expectedTotal } = input;
     const requestHash = createHash("sha256")
@@ -249,7 +232,7 @@ export function application(
   api.get("/orders", async (req, res) => {
     const { role, id, atelierMember: m } = actor(res);
     const staff = role === "atelier",
-      boss = role === "admin";
+      boss = isAdmin(role);
     if (staff) check(m);
     const orders = await db.order.findMany({
       where: boss
@@ -294,7 +277,7 @@ export function application(
     const file = await db.printFile.findFirst({
       where: {
         id: req.params.id,
-        ...(role === "admin"
+        ...(isAdmin(role)
           ? {}
           : {
               design:
@@ -371,7 +354,7 @@ export function application(
         });
         check(o, 404);
         check(
-          role === "admin" ||
+          isAdmin(role) ||
             (role === "atelier" &&
               m &&
               o.productionJob?.atelierId === m.atelierId),

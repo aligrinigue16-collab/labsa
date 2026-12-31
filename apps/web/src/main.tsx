@@ -1,3 +1,6 @@
+import { Profile, Reset, EmailLinks } from "./Account";
+import { recovering } from "./client";
+import { canDesign, isAdmin } from "../../../packages/shared/domain.ts";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -147,6 +150,7 @@ function Login() {
       >
         {creating ? login : register}
       </button>
+      <EmailLinks />
     </form>
   );
 }
@@ -354,7 +358,7 @@ function Dashboard({ page }: { page: string }) {
       {busy && <p role="status">{wait}</p>}
       {me && data && (
         <fieldset disabled={busy} className="stack">
-          {page !== "account" && me.role !== "customer" ? (
+          {page !== "account" && !canDesign(me.role) ? (
             <a href="#account">{account}</a>
           ) : page === "checkout" ? (
             <Checkout userId={me.id} />
@@ -390,9 +394,9 @@ function Dashboard({ page }: { page: string }) {
             </div>
           ) : (
             <>
-              <small>ID · {me.id}</small>
-              {me.role === "admin" && <Ateliers me={me} run={run} />}
-              {me.role === "customer" && (
+              <Profile me={me} run={run} />
+              {isAdmin(me.role) && <Ateliers me={me} run={run} />}
+              {canDesign(me.role) && (
                 <section className="stack">
                   <div className="pair">
                     <h2>
@@ -447,6 +451,7 @@ function Dashboard({ page }: { page: string }) {
 
 function App() {
   const [page, setPage] = useState(route);
+  const [reset, setReset] = useState(recovering);
   const [user, setUser] = useState("");
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -456,9 +461,11 @@ function App() {
     }
     window.addEventListener("hashchange", change);
     window.addEventListener("bag-review", change);
-    const sub = auth?.onAuthStateChange((_, session) =>
-      setUser(session?.user.id ?? ""),
-    );
+    const sub = auth?.onAuthStateChange((event, session) => {
+      setUser(session?.user.id ?? "");
+      if (event === "PASSWORD_RECOVERY") setReset(true);
+      if (event === "SIGNED_OUT") setReset(false);
+    });
     return () => {
       sub?.data.subscription.unsubscribe();
       window.removeEventListener("hashchange", change);
@@ -472,7 +479,13 @@ function App() {
         {t("Design Studio", "Studio", "الاستوديو")}
       </a>
       <h1>{titles[page]}</h1>
-      {user ? <Dashboard key={user + version} page={page} /> : <Login />}
+      {reset && user ? (
+        <Reset done={() => setReset(false)} />
+      ) : user ? (
+        <Dashboard key={user + version} page={page} />
+      ) : (
+        <Login />
+      )}
     </main>
   );
 }

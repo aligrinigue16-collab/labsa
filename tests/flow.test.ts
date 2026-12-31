@@ -84,6 +84,8 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
         : {
             id: id === "a" ? aId : id === "b" ? bId : id,
             email: id + "@example.org",
+            email_confirmed_at:
+              id === "unverified" ? null : new Date().toISOString(),
           };
     },
     async put(p, b) {
@@ -149,6 +151,38 @@ test("COD lifecycle on disposable Postgres with isolated auth and storage double
     return data;
   }
   await call("invalid", "me", undefined, 401);
+  await call("unverified", "me", undefined, 401);
+  await t.test(
+    "profiles are owner-scoped, unknown roles fail closed and creator access is bounded",
+    async () => {
+      const url = "http://127.0.0.1:" + addr.port + "/api/me";
+      const update = (body: unknown) =>
+        fetch(url, {
+          method: "PATCH",
+          headers: {
+            Authorization: "Bearer profile-test",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        });
+      assert.equal(
+        (await update({ name: "Amina", role: "super_admin" })).status,
+        400,
+      );
+      assert.equal((await update({ name: "Amina" })).status, 200);
+      assert.deepEqual((await call("profile-test", "me")).profile, {
+        name: "Amina",
+      });
+      assert.equal((await call("other", "me")).profile, null);
+      const setRole = (role: string) =>
+        db.user.update({ where: { id: "profile-test" }, data: { role } });
+      await setRole("creator");
+      await call("profile-test", "audit", undefined, 403);
+      await setRole("super_admin");
+      await call("profile-test", "audit");
+      await setRole("customer");
+    },
+  );
   for (const user of ["c", "admin", "a", "b"]) await call(user, "me");
   await db.user.update({ where: { id: "admin" }, data: { role: "admin" } });
   for (const name of ["aa", "bb"])
